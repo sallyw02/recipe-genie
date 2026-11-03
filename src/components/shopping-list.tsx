@@ -5,6 +5,7 @@ import { addItemToList, alwaysHaveItem, removeItem, setItemChecked, setItemKeep,
 import { AISLES, formatQuantity } from "@/lib/ingredients";
 import type { ShoppingItem } from "@/lib/data";
 import { isFoldedStaple, matchStaple, stockedIndex, type Staple, type StapleIndex } from "@/lib/staples";
+import { Genie } from "./genie";
 import { PencilIcon, TrashIcon } from "./icons";
 
 // Identifies the list either by id (owner) or by share token (friends).
@@ -71,9 +72,16 @@ export function ShoppingListView({
       </form>
 
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted">
-          {main.length === 0 ? "Nothing on this list yet." : remaining === 0 ? "All done 🎉" : `${remaining} of ${main.length} left to get`}
-        </p>
+        <div className="flex items-center gap-2 text-sm font-semibold text-muted">
+          <Genie
+            mood={main.length > 0 && remaining === 0 ? "excited" : "happy"}
+            prop={main.length > 0 && remaining === 0 ? "none" : "list"}
+            className="h-10 w-10"
+          />
+          <p aria-live="polite">
+            {main.length === 0 ? "Nothing on this list yet." : remaining === 0 ? "All done, nicely shopped!" : `${remaining} of ${main.length} left to get`}
+          </p>
+        </div>
         {main.length > 0 && (
           <button
             type="button"
@@ -93,7 +101,7 @@ export function ShoppingListView({
       <div className="columns-1 gap-4 md:columns-2">
         {aisles.map(({ aisle, items: group }) => (
           <section key={aisle} className="card mb-4 break-inside-avoid p-3">
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{aisle}</h2>
+            <h2 className="mb-2 inline-block rounded-full bg-sand-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-muted">{aisle}</h2>
             <ul className="divide-y divide-line">
               {group.map((item) => (
                 <ItemRow

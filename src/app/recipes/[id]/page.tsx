@@ -88,7 +88,7 @@ async function RecipeView({ params, searchParams }: Pick<PageProps<"/recipes/[id
         </section>
 
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Steps</h2>
+          <h2 className="section-title mb-3">Steps</h2>
           {steps.length === 0 && <p className="text-sm text-muted">No steps yet.</p>}
           <ol className="space-y-3">
             {steps.map((s, i) =>

@@ -1,34 +1,58 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #faf7f2;
+  /* Brand palette */
+  --celadon: #b8d8ba;
+  --beige: #d9dbbc;
+  --soft-apricot: #fcddbc;
+  --cotton-candy: #ef959d;
+  --taupe-grey: #69585f;
+
+  /* Semantic tokens */
+  --bg: #fffaf3;
   --surface: #ffffff;
-  --surface-2: #f3eee6;
-  --ink: #2a241d;
-  --muted: #7a6f62;
-  --line: #e7dfd3;
-  --accent: #c2562b;
-  --accent-ink: #ffffff;
-  --accent-soft: #f8e6dc;
-  --good: #3f7d4e;
-  --good-soft: #e3f0e5;
-  --danger: #c62828;
+  --surface-2: #f7f3e6;
+  --ink: #3e3237;
+  --muted: #7a6a70;
+  --line: #efe4d6;
+  --accent: #c25466;
+  --accent-ink: #3e2a30;
+  --accent-soft: #fde6e7;
+  --blush: var(--cotton-candy);
+  --blush-deep: #d9747e;
+  --mint: var(--celadon);
+  --mint-soft: #e4f1e4;
+  --mint-deep: #8fbd93;
+  --peach: var(--soft-apricot);
+  --peach-soft: #fff0df;
+  --sand: var(--beige);
+  --sand-soft: #eff0de;
+  --good: #3c7448;
+  --good-soft: #def0df;
+  --danger: #c0392b;
+  --shadow: 105 88 95;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #17140f;
-    --surface: #211d17;
-    --surface-2: #2b261f;
-    --ink: #f1ebe2;
-    --muted: #a99d8e;
-    --line: #3a332a;
-    --accent: #e27a4d;
-    --accent-ink: #1b130e;
-    --accent-soft: #3b2619;
-    --good: #7cc08d;
-    --good-soft: #1f3324;
-    --danger: #f07070;
+    --bg: #221b1e;
+    --surface: #2d2428;
+    --surface-2: #382d32;
+    --ink: #f7ede8;
+    --muted: #c3b2b7;
+    --line: #47393f;
+    --accent: #f5a8b0;
+    --accent-ink: #2a1c20;
+    --accent-soft: #4a2c33;
+    --blush-deep: #b85c66;
+    --mint-soft: #2c3b2e;
+    --mint-deep: #6f9f73;
+    --peach-soft: #3d3026;
+    --sand-soft: #33332a;
+    --good: #a8d6ab;
+    --good-soft: #2a3b2c;
+    --danger: #f28b82;
+    --shadow: 0 0 0;
   }
 }
 
@@ -42,41 +66,129 @@
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-accent-soft: var(--accent-soft);
+  --color-blush: var(--blush);
+  --color-blush-deep: var(--blush-deep);
+  --color-mint: var(--mint);
+  --color-mint-soft: var(--mint-soft);
+  --color-mint-deep: var(--mint-deep);
+  --color-peach: var(--peach);
+  --color-peach-soft: var(--peach-soft);
+  --color-sand: var(--sand);
+  --color-sand-soft: var(--sand-soft);
+  --color-taupe: var(--taupe-grey);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-danger: var(--danger);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-nunito);
+  --font-display: var(--font-fredoka);
 }
 
 body {
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(circle at 1px 1px, rgb(var(--shadow) / 0.07) 1px, transparent 0);
+  background-size: 22px 22px;
   color: var(--ink);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-fredoka), var(--font-nunito), system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: var(--soft-apricot);
+  color: #3e3237;
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition hover:bg-surface-2 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full border-2 border-line bg-surface px-4 py-2 text-sm font-bold text-ink transition hover:-translate-y-px hover:bg-surface-2 active:translate-y-px disabled:pointer-events-none disabled:opacity-50;
+    box-shadow: 0 2px 0 0 var(--line);
+  }
+  .btn:active {
+    box-shadow: 0 0 0 0 var(--line);
   }
   .btn-primary {
-    @apply border-transparent bg-accent text-accent-ink hover:bg-accent hover:brightness-110;
+    @apply border-blush-deep bg-blush text-[#3e2a30] hover:bg-blush;
+    box-shadow: 0 3px 0 0 var(--blush-deep);
+  }
+  .btn-primary:hover {
+    filter: brightness(1.04);
+  }
+  .btn-primary:active {
+    box-shadow: 0 0 0 0 var(--blush-deep);
   }
   .btn-sm {
-    @apply px-2 py-1 text-xs;
+    @apply px-3 py-1 text-xs;
   }
   .input {
-    @apply w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20;
+    @apply w-full rounded-2xl border-2 border-line bg-surface px-3.5 py-2 text-sm text-ink transition placeholder:text-muted/80 focus:border-blush focus:outline-none focus:ring-4 focus:ring-blush/25;
   }
   .label {
-    @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-muted;
+    @apply mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-muted;
   }
   .card {
-    @apply rounded-xl border border-line bg-surface;
+    @apply rounded-3xl border-2 border-line bg-surface;
+    box-shadow: 0 4px 0 -1px rgb(var(--shadow) / 0.06), 0 10px 24px -16px rgb(var(--shadow) / 0.25);
   }
   .chip {
-    @apply inline-flex items-center rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-ink hover:bg-surface-2;
+    @apply inline-flex items-center gap-1 rounded-full border-2 border-line bg-surface px-3 py-1 text-xs font-bold text-ink transition hover:-translate-y-px hover:border-blush hover:bg-accent-soft;
   }
   .chip-active {
-    @apply border-accent bg-accent-soft text-accent;
+    @apply border-blush bg-accent-soft text-accent;
+  }
+  .tag {
+    @apply inline-flex items-center rounded-full bg-mint-soft px-2.5 py-0.5 text-[11px] font-bold text-good;
+  }
+  .note {
+    @apply rounded-2xl border-2 border-dashed border-blush bg-accent-soft px-4 py-3 text-sm font-medium text-accent;
+  }
+  .note-good {
+    @apply rounded-2xl border-2 border-dashed border-mint-deep bg-mint-soft px-4 py-3 text-sm font-medium text-good;
+  }
+  .section-title {
+    @apply font-display text-lg font-semibold;
+  }
+}
+
+@keyframes genie-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
+}
+
+@keyframes genie-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.7);
+  }
+}
+
+.genie-float {
+  animation: genie-float 4s ease-in-out infinite;
+}
+
+.genie-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: genie-twinkle 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .genie-float,
+  .genie-twinkle {
+    animation: none;
   }
 }

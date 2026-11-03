@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { GenieEmpty } from "@/components/genie";
+import { PageHeader } from "@/components/page-header";
 import { RecipeCard } from "@/components/recipe-card";
 import { CATEGORIES } from "@/lib/constants";
 import { listFacets, listRecipes, type RecipeFilters } from "@/lib/data";
@@ -9,16 +11,18 @@ type Search = Record<string, string | string[] | undefined>;
 export default function RecipesPage({ searchParams }: PageProps<"/recipes">) {
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Recipes</h1>
-          <p className="text-sm text-muted">Everything you&apos;ve saved, from your own notes to Instagram finds.</p>
-        </div>
-        <Link href="/recipes/new" className="btn btn-primary">
-          + Add recipe
-        </Link>
-      </div>
-      <Suspense fallback={<p className="text-sm text-muted">Loading recipes…</p>}>
+      <PageHeader
+        title="Recipe book"
+        subtitle="Everything you've saved, from your own notes to Instagram finds."
+        prop="spoon"
+        tone="mint"
+        actions={
+          <Link href="/recipes/new" className="btn btn-primary">
+            + Add recipe
+          </Link>
+        }
+      />
+      <Suspense fallback={<p className="text-sm text-muted">Flipping through your recipes…</p>}>
         <RecipeLibrary searchParams={searchParams} />
       </Suspense>
     </div>
@@ -55,7 +59,7 @@ async function RecipeLibrary({ searchParams }: { searchParams: Promise<Search> }
   return (
     <div className="space-y-4">
       <form className="flex flex-wrap gap-2" action="/recipes">
-        <input name="q" defaultValue={filters.q} placeholder="Search titles, ingredients, tags…" className="input max-w-sm flex-1" />
+        <input name="q" defaultValue={filters.q} placeholder="Search titles, ingredients, tags…" className="input min-w-48 max-w-sm flex-1" aria-label="Search recipes" />
         <select name="cuisine" defaultValue={filters.cuisine} className="input w-auto">
           <option value="">All cuisines</option>
           {facets.cuisines.map((c) => (
@@ -91,18 +95,18 @@ async function RecipeLibrary({ searchParams }: { searchParams: Promise<Search> }
           href={hrefWith(sp, "favorites", filters.favorites ? "" : "1")}
           className={`chip ${filters.favorites ? "chip-active" : ""}`}
         >
-          ★ Favorites
+          ♥ Favorites
         </Link>
       </div>
 
       {facets.tags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-muted">Tags:</span>
+          <span className="font-bold text-muted">Tags:</span>
           {facets.tags.map((t) => (
             <Link
               key={t}
               href={hrefWith(sp, "tag", filters.tag === t ? "" : t)}
-              className={`rounded-full px-2 py-0.5 ${filters.tag === t ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted hover:text-ink"}`}
+              className={`rounded-full px-2.5 py-0.5 font-bold transition ${filters.tag === t ? "bg-blush text-[#3e2a30]" : "bg-mint-soft text-good hover:bg-mint"}`}
             >
               #{t}
             </Link>
@@ -111,20 +115,26 @@ async function RecipeLibrary({ searchParams }: { searchParams: Promise<Search> }
       )}
 
       {recipes.length === 0 ? (
-        <div className="card p-10 text-center">
-          <p className="font-medium">{anyFilter ? "No recipes match those filters." : "No recipes yet."}</p>
-          <p className="mt-1 text-sm text-muted">
-            {anyFilter ? "Try clearing a filter." : "Add one by hand, paste a caption, or import from a recipe website."}
-          </p>
-          {!anyFilter && (
-            <Link href="/recipes/new" className="btn btn-primary mt-4">
-              Add your first recipe
-            </Link>
-          )}
-        </div>
+        <GenieEmpty
+          title={anyFilter ? "Hmm, I couldn't find a match." : "Your recipe book is empty!"}
+          mood={anyFilter ? "wink" : "sleepy"}
+          action={
+            !anyFilter ? (
+              <Link href="/recipes/new" className="btn btn-primary">
+                Add your first recipe
+              </Link>
+            ) : (
+              <Link href="/recipes" className="btn">
+                Clear filters
+              </Link>
+            )
+          }
+        >
+          {anyFilter ? "Try clearing a filter." : "Add one by hand, paste a caption, or import from a recipe website."}
+        </GenieEmpty>
       ) : (
         <>
-          <p className="text-xs text-muted">{recipes.length} recipes</p>
+          <p className="text-xs font-bold text-muted">{recipes.length} recipes</p>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
             {recipes.map((r) => (
               <RecipeCard key={r.id} recipe={r} />

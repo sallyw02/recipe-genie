@@ -177,7 +177,7 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
           </div>
         </div>
 
-        {state.error && <p className="rounded-lg bg-accent-soft p-3 text-sm text-accent">{state.error}</p>}
+        {state.error && <p className="note">{state.error}</p>}
         <button className="btn btn-primary w-full py-2.5" disabled={pending}>
           {pending ? "Saving…" : v.id ? "Save changes" : "Save recipe"}
         </button>

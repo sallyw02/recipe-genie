@@ -19,7 +19,7 @@ export function IngredientList({ items, servings }: { items: Item[]; servings: n
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Ingredients</h2>
+        <h2 className="section-title">Ingredients</h2>
         {servings ? (
           <div className="flex items-center gap-2 text-sm">
             <span className="text-muted">Serves</span>

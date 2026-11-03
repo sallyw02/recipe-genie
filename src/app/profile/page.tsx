@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { Genie } from "@/components/genie";
+import { PageHeader } from "@/components/page-header";
 import { addStaples, removeStaple, removeStapleCover, setStapleLow } from "@/lib/actions";
 import { getStaples } from "@/lib/data";
 import { AISLES, classifyAisle } from "@/lib/ingredients";
@@ -7,13 +9,13 @@ import { SUGGESTED_STAPLES } from "@/lib/staples";
 export default function ProfilePage() {
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Profile</h1>
-        <p className="text-sm text-muted">
-          Staples are things you always keep at home. They fold into a “Probably have already” section at the bottom of
-          shopping lists instead of cluttering them.
-        </p>
-      </div>
+      <PageHeader
+        title="Your pantry"
+        subtitle="Staples are things you always keep at home. They fold into a “Probably have already” section at the bottom of shopping lists instead of cluttering them."
+        mood="wink"
+        prop="heart"
+        tone="peach"
+      />
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
         <Staples />
       </Suspense>
@@ -48,21 +50,22 @@ async function Staples() {
         </form>
 
         {low.length > 0 && (
-          <p className="rounded-lg bg-accent-soft p-3 text-sm text-accent">
+          <p className="note">
             Running low: {low.map((s) => s.name).join(", ")}. These go on your next shopping list and switch back to
             stocked when you tick them off.
           </p>
         )}
 
         {staples.length === 0 ? (
-          <div className="card p-8 text-center text-sm text-muted">
+          <div className="card flex flex-col items-center gap-2 p-8 text-center text-sm text-muted">
+            <Genie mood="sleepy" className="h-20 w-20" float />
             No staples yet. Add your own, or tap suggestions on the right.
           </div>
         ) : (
           <div className="columns-1 gap-4 md:columns-2">
             {groups.map(({ aisle, items }) => (
               <section key={aisle} className="card mb-4 break-inside-avoid p-3">
-                <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{aisle}</h2>
+                <h2 className="mb-2 inline-block rounded-full bg-sand-soft px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-muted">{aisle}</h2>
                 <ul className="divide-y divide-line">
                   {items.map((s) => (
                     <li key={s.id} className="flex items-start gap-2 py-1.5 text-sm">
@@ -90,7 +93,7 @@ async function Staples() {
                         <input type="hidden" name="id" value={s.id} />
                         <input type="hidden" name="low" value={String(!s.low)} />
                         <button
-                          className={`rounded-full px-2 py-0.5 text-xs ${s.low ? "bg-accent-soft font-medium text-accent" : "bg-good-soft text-good"}`}
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${s.low ? "bg-accent-soft text-accent" : "bg-good-soft text-good"}`}
                           title={s.low ? "Mark as stocked" : "Mark as running low"}
                         >
                           {s.low ? "Running low" : "Stocked"}
@@ -112,9 +115,14 @@ async function Staples() {
       </section>
 
       {suggestions.length > 0 && (
-        <aside className="card h-fit space-y-3 p-4">
-          <h2 className="font-semibold">Suggestions</h2>
-          <p className="text-xs text-muted">Tap to add.</p>
+        <aside className="card h-fit space-y-3 bg-mint-soft p-4">
+          <div className="flex items-center gap-2">
+            <Genie mood="happy" className="h-10 w-10" />
+            <div>
+              <h2 className="section-title leading-tight">Genie suggests</h2>
+              <p className="text-xs text-muted">Tap to add.</p>
+            </div>
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {suggestions.map((s) => (
               <form key={s} action={addStaples}>

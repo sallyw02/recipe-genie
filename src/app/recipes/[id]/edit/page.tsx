@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PageHeader } from "@/components/page-header";
 import { RecipeForm } from "@/components/recipe-form";
 import { getRecipe, listFacets } from "@/lib/data";
 
@@ -23,12 +24,16 @@ async function EditRecipe({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Edit recipe</h1>
-        <Link href={`/recipes/${recipe.id}`} className="btn">Cancel</Link>
-      </div>
+      <PageHeader
+        title="Edit recipe"
+        subtitle="Tweak away, I'll keep everything tidy."
+        mood="wink"
+        prop="spoon"
+        tone="sand"
+        actions={<Link href={`/recipes/${recipe.id}`} className="btn">Cancel</Link>}
+      />
       {imported === "partial" && (
-        <p className="rounded-lg bg-accent-soft p-3 text-sm text-accent">
+        <p className="note">
           This page had no structured recipe data, so only the title, photo and whatever could be read from its
           description were saved. Fill in the rest below.
         </p>
