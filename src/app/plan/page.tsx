@@ -28,7 +28,7 @@ async function Planner({ searchParams }: Pick<PageProps<"/plan">, "searchParams"
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Meal planner</h1>
+          <h1 className="page-title">Meal planner</h1>
           <p className="text-sm text-muted">{formatRange(start, end)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -54,7 +54,7 @@ async function Planner({ searchParams }: Pick<PageProps<"/plan">, "searchParams"
 
       <div className="grid gap-3 md:grid-cols-7">
         {days.map((d) => (
-          <section key={d} className={`card flex flex-col gap-3 p-2.5 ${d === today ? "ring-2 ring-accent" : ""}`}>
+          <section key={d} className={`flex flex-col gap-3 rounded-2xl border p-3 ${d === today ? "border-accent-200 bg-accent-50" : "border-line bg-surface"}`}>
             <h2 className="flex items-baseline justify-between text-sm font-semibold">
               {formatDay(d, { weekday: "short" })}
               <span className={`text-xs font-normal ${d === today ? "text-accent" : "text-muted"}`}>{formatDay(d, { day: "numeric", month: "short" })}</span>
@@ -65,7 +65,10 @@ async function Planner({ searchParams }: Pick<PageProps<"/plan">, "searchParams"
                 <div key={slot.value} className="space-y-1">
                   <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">{slot.label}</p>
                   {here.map((m) => (
-                    <div key={m.id} className="group relative rounded-md bg-surface-2 px-2 py-1.5 text-xs">
+                    <div
+                      key={m.id}
+                      className={`group relative rounded-lg px-2 py-1.5 text-xs ${m.recipe_id ? "border-l-2 border-accent bg-surface shadow-sm" : "bg-surface-2"}`}
+                    >
                       {m.recipe_id ? (
                         <Link href={`/recipes/${m.recipe_id}`} className="font-medium hover:text-accent">{m.title}</Link>
                       ) : (

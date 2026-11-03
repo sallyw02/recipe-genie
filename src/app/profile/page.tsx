@@ -8,7 +8,7 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Profile</h1>
+        <h1 className="page-title">Profile</h1>
         <p className="text-sm text-muted">
           Staples are things you always keep at home. They fold into a “Probably have already” section at the bottom of
           shopping lists instead of cluttering them.

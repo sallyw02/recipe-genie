@@ -9,7 +9,7 @@ export default function ShoppingPage({ searchParams }: PageProps<"/shopping">) {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold">Shopping</h1>
+        <h1 className="page-title">Shopping</h1>
         <p className="text-sm text-muted">Pick the days you&apos;re shopping for and everything you planned is added up.</p>
       </div>
       <Suspense fallback={<p className="text-sm text-muted">Adding up ingredients…</p>}>

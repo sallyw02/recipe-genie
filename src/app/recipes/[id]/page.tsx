@@ -43,7 +43,7 @@ async function RecipeView({ params, searchParams }: Pick<PageProps<"/recipes/[id
         <RecipeImage src={recipe.image_url} title={recipe.title} className="aspect-[4/3] w-full rounded-xl" />
         <div className="flex flex-col gap-3">
           <Link href="/recipes" className="text-sm text-muted hover:text-ink">← All recipes</Link>
-          <h1 className="text-3xl font-semibold leading-tight">{recipe.title}</h1>
+          <h1 className="page-title leading-tight">{recipe.title}</h1>
           <p className="text-sm text-muted">{meta.join(" · ")}</p>
           {recipe.description && <p className="whitespace-pre-line">{recipe.description}</p>}
           <div className="flex flex-wrap gap-1">

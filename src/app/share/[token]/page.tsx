@@ -19,7 +19,7 @@ async function Shared({ params }: Pick<PageProps<"/share/[token]">, "params">) {
     <div className="mx-auto max-w-3xl space-y-4">
       <div>
         <p className="text-xs uppercase tracking-wide text-muted">Shared shopping list</p>
-        <h1 className="text-2xl font-semibold">{list.name}</h1>
+        <h1 className="page-title">{list.name}</h1>
         <p className="text-sm text-muted">Tick things off as you shop. Everyone with this link sees the same list.</p>
       </div>
       <ShoppingListView items={list.items} staples={list.staples} target={{ token }} by="a friend" />

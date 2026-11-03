@@ -11,7 +11,7 @@ export default function RecipesPage({ searchParams }: PageProps<"/recipes">) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">Recipes</h1>
+          <h1 className="page-title">Recipes</h1>
           <p className="text-sm text-muted">Everything you&apos;ve saved, from your own notes to Instagram finds.</p>
         </div>
         <Link href="/recipes/new" className="btn btn-primary">
@@ -102,7 +102,7 @@ async function RecipeLibrary({ searchParams }: { searchParams: Promise<Search> }
             <Link
               key={t}
               href={hrefWith(sp, "tag", filters.tag === t ? "" : t)}
-              className={`rounded-full px-2 py-0.5 ${filters.tag === t ? "bg-accent-soft text-accent" : "bg-surface-2 text-muted hover:text-ink"}`}
+              className={`rounded-full px-2.5 py-1 font-medium transition ${filters.tag === t ? "bg-accent text-accent-ink" : "bg-accent-50 text-accent hover:bg-accent-soft"}`}
             >
               #{t}
             </Link>
@@ -111,7 +111,7 @@ async function RecipeLibrary({ searchParams }: { searchParams: Promise<Search> }
       )}
 
       {recipes.length === 0 ? (
-        <div className="card p-10 text-center">
+        <div className="rounded-3xl bg-accent-50 p-12 text-center">
           <p className="font-medium">{anyFilter ? "No recipes match those filters." : "No recipes yet."}</p>
           <p className="mt-1 text-sm text-muted">
             {anyFilter ? "Try clearing a filter." : "Add one by hand, paste a caption, or import from a recipe website."}

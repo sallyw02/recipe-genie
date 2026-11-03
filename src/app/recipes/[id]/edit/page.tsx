@@ -24,7 +24,7 @@ async function EditRecipe({
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Edit recipe</h1>
+        <h1 className="page-title">Edit recipe</h1>
         <Link href={`/recipes/${recipe.id}`} className="btn">Cancel</Link>
       </div>
       {imported === "partial" && (

@@ -6,7 +6,7 @@ import { listFacets } from "@/lib/data";
 export default function NewRecipePage() {
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Add a recipe</h1>
+      <h1 className="page-title">Add a recipe</h1>
       <ImportForm />
       <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-muted">
         <span className="h-px flex-1 bg-line" />
