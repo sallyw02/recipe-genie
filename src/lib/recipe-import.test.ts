@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+import { durationMinutes, extractRecipeFromHtml } from "./recipe-import";
+
+const page = (json: unknown) =>
+  `<html><head><script type="application/ld+json">${JSON.stringify(json)}</script></head></html>`;
+
+describe("extractRecipeFromHtml", () => {
+  it("reads a Recipe nested in @graph with sectioned steps", () => {
+    const { draft, method } = extractRecipeFromHtml(
+      page({
+        "@context": "https://schema.org",
+        "@graph": [
+          { "@type": "WebPage", name: "Page" },
+          {
+            "@type": ["Recipe"],
+            name: "Banana Bread &amp; Walnuts",
+            image: [{ "@type": "ImageObject", url: "https://x.test/b.jpg" }],
+            recipeYield: ["8", "8 slices"],
+            prepTime: "PT15M",
+            cookTime: "PT1H5M",
+            recipeCategory: "Bread",
+            recipeCuisine: ["American"],
+            keywords: "banana, quick bread",
+            recipeIngredient: ["3 ripe bananas", "1 &frac12; cups flour"],
+            recipeInstructions: [
+              { "@type": "HowToSection", name: "Batter", itemListElement: [{ "@type": "HowToStep", text: "Mash <b>bananas</b>." }] },
+              { "@type": "HowToStep", text: "Bake." },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(method).toBe("structured");
+    expect(draft).toMatchObject({
+      title: "Banana Bread & Walnuts",
+      imageUrl: "https://x.test/b.jpg",
+      servings: 8,
+      prepMinutes: 15,
+      cookMinutes: 65,
+      cuisine: "American",
+      category: "baking",
+      tags: ["banana", "quick bread"],
+      ingredients: ["3 ripe bananas", "1 ½ cups flour"],
+      instructions: ["## Batter", "Mash bananas .", "Bake."],
+    });
+  });
+
+  it("falls back to a caption in og:description", () => {
+    const html = `<meta property="og:title" content="Easy noodles"><meta property="og:description" content="So good!\\nIngredients:\\n200g noodles\\n2 tbsp soy sauce\\nMethod:\\n1. Boil noodles\\n2. Toss with sauce">`;
+    const { draft, method } = extractRecipeFromHtml(html);
+    expect(method).toBe("description");
+    expect(draft.title).toBe("Easy noodles");
+    expect(draft.ingredients).toEqual(["200g noodles", "2 tbsp soy sauce"]);
+    expect(draft.instructions).toEqual(["Boil noodles", "Toss with sauce"]);
+  });
+
+  it("reports when nothing is found", () => {
+    expect(extractRecipeFromHtml("<html><title>Hi</title></html>").method).toBe("none");
+  });
+});
+
+describe("durationMinutes", () => {
+  it("parses ISO durations", () => {
+    expect(durationMinutes("PT1H30M")).toBe(90);
+    expect(durationMinutes("P0DT0H20M")).toBe(20);
+    expect(durationMinutes("bogus")).toBeNull();
+  });
+});

@@ -1,0 +1,187 @@
+"use client";
+
+import { useActionState, useMemo, useState } from "react";
+import { saveRecipe, type FormState } from "@/lib/actions";
+import { CATEGORIES, COMMON_CUISINES, SOURCE_TYPES } from "@/lib/constants";
+import { formatQuantity, parseIngredientBlock } from "@/lib/ingredients";
+import { splitRecipeText } from "@/lib/recipe-text";
+
+export interface RecipeFormValues {
+  id?: number;
+  title: string;
+  description: string;
+  source_type: string;
+  source_url: string;
+  image_url: string;
+  cuisine: string;
+  category: string;
+  tags: string;
+  servings: number | null;
+  prep_minutes: number | null;
+  cook_minutes: number | null;
+  ingredients: string;
+  instructions: string;
+  notes: string;
+}
+
+export const EMPTY_RECIPE: RecipeFormValues = {
+  title: "", description: "", source_type: "manual", source_url: "", image_url: "", cuisine: "",
+  category: "", tags: "", servings: null, prep_minutes: null, cook_minutes: null,
+  ingredients: "", instructions: "", notes: "",
+};
+
+export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; cuisines: string[] }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(saveRecipe, {});
+  const [v, setV] = useState(initial);
+  const [paste, setPaste] = useState("");
+  const set = (k: keyof RecipeFormValues) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
+
+  const parsed = useMemo(() => parseIngredientBlock(v.ingredients), [v.ingredients]);
+  const cuisineOptions = [...new Set([...cuisines, ...COMMON_CUISINES])].sort();
+
+  function quickFill() {
+    const r = splitRecipeText(paste);
+    setV({
+      ...v,
+      title: v.title || r.title,
+      ingredients: [v.ingredients, ...r.ingredients].filter(Boolean).join("\n"),
+      instructions: [v.instructions, ...r.steps].filter(Boolean).join("\n"),
+      notes: [v.notes, ...r.notes].filter(Boolean).join("\n"),
+    });
+    setPaste("");
+  }
+
+  return (
+    <form action={action} className="grid gap-6 lg:grid-cols-[1fr_320px]">
+      {v.id && <input type="hidden" name="id" value={v.id} />}
+      <div className="space-y-5">
+        {!v.id && (
+          <details className="card p-4" open={!initial.title}>
+            <summary className="cursor-pointer text-sm font-semibold">
+              Quick fill from a caption or copied text
+            </summary>
+            <p className="mt-2 text-xs text-muted">
+              Paste an Instagram or RedNote caption, or text copied from a PDF. Lines under headings like
+              “Ingredients” / “食材” and “Method” / “做法” are sorted into the right boxes. You can tidy up after.
+            </p>
+            <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="input mt-3 font-mono text-xs" placeholder={"Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic\nMethod:\n1. Boil noodles…"} />
+            <button type="button" onClick={quickFill} disabled={!paste.trim()} className="btn mt-2">
+              Fill in the form
+            </button>
+          </details>
+        )}
+
+        <div>
+          <label className="label" htmlFor="title">Title</label>
+          <input id="title" name="title" value={v.title} onChange={set("title")} className="input text-base" required />
+        </div>
+        <div>
+          <label className="label" htmlFor="description">Description</label>
+          <textarea id="description" name="description" value={v.description} onChange={set("description")} rows={2} className="input" />
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <label className="label" htmlFor="ingredients">Ingredients, one per line</label>
+            <textarea
+              id="ingredients"
+              name="ingredients"
+              value={v.ingredients}
+              onChange={set("ingredients")}
+              rows={12}
+              className="input font-mono text-xs leading-relaxed"
+              placeholder={"2 cups flour\n1 tsp salt\n3 large eggs\n鸡蛋 2个"}
+            />
+          </div>
+          <div>
+            <span className="label">How it reads them</span>
+            <ul className="card max-h-[17rem] divide-y divide-line overflow-auto text-xs">
+              {parsed.length === 0 && <li className="p-3 text-muted">Type ingredients to see the quantities and units picked out for your shopping list.</li>}
+              {parsed.map((p, i) => (
+                <li key={i} className="flex gap-2 px-3 py-1.5">
+                  <span className="w-20 shrink-0 font-medium text-accent">{formatQuantity(p.quantity, p.unit) || "—"}</span>
+                  <span>
+                    {p.name}
+                    {p.note && <span className="text-muted">, {p.note}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        <div>
+          <label className="label" htmlFor="instructions">Steps, one per line</label>
+          <textarea id="instructions" name="instructions" value={v.instructions} onChange={set("instructions")} rows={8} className="input" placeholder="Start a line with ## to add a section heading." />
+        </div>
+        <div>
+          <label className="label" htmlFor="notes">Notes</label>
+          <textarea id="notes" name="notes" value={v.notes} onChange={set("notes")} rows={3} className="input" />
+        </div>
+      </div>
+
+      <aside className="space-y-4">
+        <div className="card space-y-4 p-4">
+          <div>
+            <label className="label" htmlFor="category">Type</label>
+            <select id="category" name="category" value={v.category} onChange={set("category")} className="input">
+              <option value="">Choose…</option>
+              {CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>{c.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="cuisine">Cuisine</label>
+            <input id="cuisine" name="cuisine" value={v.cuisine} onChange={set("cuisine")} list="cuisine-options" className="input" />
+            <datalist id="cuisine-options">
+              {cuisineOptions.map((c) => <option key={c} value={c} />)}
+            </datalist>
+          </div>
+          <div>
+            <label className="label" htmlFor="tags">Tags, comma separated</label>
+            <input id="tags" name="tags" value={v.tags} onChange={set("tags")} className="input" placeholder="weeknight, spicy, meal prep" />
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className="label" htmlFor="servings">Serves</label>
+              <input id="servings" name="servings" type="number" min={1} defaultValue={v.servings ?? ""} className="input" />
+            </div>
+            <div>
+              <label className="label" htmlFor="prep_minutes">Prep min</label>
+              <input id="prep_minutes" name="prep_minutes" type="number" min={0} defaultValue={v.prep_minutes ?? ""} className="input" />
+            </div>
+            <div>
+              <label className="label" htmlFor="cook_minutes">Cook min</label>
+              <input id="cook_minutes" name="cook_minutes" type="number" min={0} defaultValue={v.cook_minutes ?? ""} className="input" />
+            </div>
+          </div>
+        </div>
+
+        <div className="card space-y-4 p-4">
+          <div>
+            <label className="label" htmlFor="source_type">Source</label>
+            <select id="source_type" name="source_type" value={v.source_type} onChange={set("source_type")} className="input">
+              {SOURCE_TYPES.map((s) => (
+                <option key={s.value} value={s.value}>{s.label}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="source_url">Link</label>
+            <input id="source_url" name="source_url" type="url" value={v.source_url} onChange={set("source_url")} className="input" placeholder="https://" />
+          </div>
+          <div>
+            <label className="label" htmlFor="image_url">Photo URL</label>
+            <input id="image_url" name="image_url" type="url" value={v.image_url} onChange={set("image_url")} className="input" placeholder="https://" />
+          </div>
+        </div>
+
+        {state.error && <p className="rounded-lg bg-accent-soft p-3 text-sm text-accent">{state.error}</p>}
+        <button className="btn btn-primary w-full py-2.5" disabled={pending}>
+          {pending ? "Saving…" : v.id ? "Save changes" : "Save recipe"}
+        </button>
+      </aside>
+    </form>
+  );
+}

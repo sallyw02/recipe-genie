@@ -1,0 +1,59 @@
+export const CATEGORIES = [
+  { value: "main", label: "Main" },
+  { value: "side", label: "Side" },
+  { value: "soup-salad", label: "Soup & Salad" },
+  { value: "breakfast", label: "Breakfast" },
+  { value: "baking", label: "Bakery & Bread" },
+  { value: "dessert", label: "Dessert" },
+  { value: "snack", label: "Snack" },
+  { value: "drink", label: "Drink" },
+  { value: "sauce", label: "Sauce & Condiment" },
+] as const;
+
+export type Category = (typeof CATEGORIES)[number]["value"];
+
+export function categoryLabel(value: string | null | undefined): string {
+  return CATEGORIES.find((c) => c.value === value)?.label ?? "Uncategorized";
+}
+
+export const SOURCE_TYPES = [
+  { value: "manual", label: "My own" },
+  { value: "web", label: "Website" },
+  { value: "instagram", label: "Instagram" },
+  { value: "rednote", label: "RedNote" },
+  { value: "pdf", label: "PDF / cookbook" },
+  { value: "video", label: "YouTube / TikTok" },
+  { value: "other", label: "Other" },
+] as const;
+
+export function sourceLabel(value: string | null | undefined): string {
+  return SOURCE_TYPES.find((s) => s.value === value)?.label ?? "Other";
+}
+
+export function guessSourceType(url: string): string {
+  let host = "";
+  try {
+    host = new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "manual";
+  }
+  if (host.endsWith("instagram.com")) return "instagram";
+  if (host.endsWith("xiaohongshu.com") || host.endsWith("xhslink.com")) return "rednote";
+  if (/(youtube\.com|youtu\.be|tiktok\.com|douyin\.com|bilibili\.com)$/.test(host)) return "video";
+  if (url.toLowerCase().endsWith(".pdf")) return "pdf";
+  return "web";
+}
+
+export const MEAL_SLOTS = [
+  { value: "breakfast", label: "Breakfast" },
+  { value: "lunch", label: "Lunch" },
+  { value: "dinner", label: "Dinner" },
+  { value: "snack", label: "Snack / Baking" },
+] as const;
+
+export type MealSlot = (typeof MEAL_SLOTS)[number]["value"];
+
+export const COMMON_CUISINES = [
+  "American", "Chinese", "French", "Greek", "Indian", "Italian", "Japanese", "Korean",
+  "Mediterranean", "Mexican", "Middle Eastern", "Spanish", "Thai", "Vietnamese",
+];
