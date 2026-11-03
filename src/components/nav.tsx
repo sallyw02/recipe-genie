@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useId } from "react";
 
 const LINKS = [
   { href: "/", label: "Home" },
@@ -48,14 +49,33 @@ export function ProfileButton({ active = false }: { active?: boolean }) {
     <Link
       href="/profile"
       aria-label="Profile"
-      className={`grid h-9 w-9 place-items-center rounded-full border transition ${
-        active ? "border-accent bg-accent text-accent-ink" : "border-line text-ink hover:border-ink"
-      }`}
+      className={`block h-9 w-9 rounded-full transition hover:-translate-y-0.5 ${active ? "ring-2 ring-accent ring-offset-2 ring-offset-bg" : ""}`}
     >
-      <svg viewBox="0 0 24 24" className="h-4.5 w-4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-        <circle cx="12" cy="8" r="4" />
-        <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
-      </svg>
+      <Avatar className="h-full w-full" />
     </Link>
+  );
+}
+
+// Line-drawn face with a top bun, peeking up from the bottom of a tinted circle.
+function Avatar({ className = "" }: { className?: string }) {
+  const clip = useId();
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden>
+      <clipPath id={clip}>
+        <circle cx="32" cy="32" r="30" />
+      </clipPath>
+      <circle cx="32" cy="32" r="30" fill="var(--accent-50)" />
+      <g clipPath={`url(#${clip})`} stroke="var(--ink)" strokeWidth="3" strokeLinecap="round">
+        <circle cx="32" cy="42" r="22" fill="var(--bg)" />
+        <path d="M10 42 Q10 20 32 20 Q54 20 54 42 Q48 30 32 30 Q16 30 10 42Z" fill="var(--ink)" />
+        <circle cx="32" cy="15" r="6" fill="var(--ink)" />
+        <path d="M29 52 Q32 55 35 52" fill="none" />
+      </g>
+      <circle cx="25" cy="44" r="2.4" fill="var(--ink)" />
+      <circle cx="39" cy="44" r="2.4" fill="var(--ink)" />
+      <circle cx="20" cy="50" r="3.5" fill="var(--accent)" opacity="0.55" />
+      <circle cx="44" cy="50" r="3.5" fill="var(--accent)" opacity="0.55" />
+      <circle cx="32" cy="32" r="30" fill="none" stroke="var(--ink)" strokeWidth="2.5" />
+    </svg>
   );
 }
