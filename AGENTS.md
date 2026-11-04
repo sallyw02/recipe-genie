@@ -1,3 +1,49 @@
+# AGENTS.md
+
+Recipe Genie is a single-user Next.js app for saving recipes, planning meals on a weekly calendar, and turning planned meals into one aisle-grouped shopping list that friends can tick off from a share link. Ingredient parsing and recipe import are rule-based, in English and Chinese; no AI or external API is used, so keep it that way.
+
+## Architecture
+
+- `src/app/`: App Router pages. Each is a server component that wraps its data-reading part in `<Suspense>` and reads through `src/lib/data.ts`.
+- `src/components/`: mostly client components (forms, lists) that call server actions.
+- `src/lib/data.ts`: all reads. `src/lib/actions.ts`: all writes, as `"use server"` actions.
+- `src/lib/db.ts`: the better-sqlite3 connection and the `MIGRATIONS` array.
+- Pure logic with tests: `ingredients.ts` (parse, convert units, aggregate, aisles), `staples.ts`, `recipe-import.ts` (schema.org JSON-LD), `recipe-text.ts` (pasted captions), `dates.ts`.
+- Main flow: `src/app/shopping/page.tsx` → `getPlannedShopping` in `data.ts` → `aggregateIngredients` in `ingredients.ts`; saving it goes through `createListFromPlan` in `actions.ts`.
+
+## Commands
+
+```bash
+npm ci                         # install
+npm test                       # vitest, all of src/**/*.test.ts, about 1s
+npx vitest run src/lib/dates.test.ts   # one file
+npm run lint
+npx next typegen               # needed once on a fresh clone, see Guardrails
+npm run typecheck
+npm run build                  # catches prerender errors that typecheck misses
+npm run dev                    # http://localhost:3000, creates data/recipe-genie.db
+npm run seed                   # sample recipes and plan; needs the app started once
+```
+
+Verify a change with `npm test && npm run lint && npm run typecheck`, plus `npm run build` when pages or data reads changed.
+
+## Conventions
+
+- Every exported async read in `data.ts` starts with `await connection()`. better-sqlite3 is synchronous, so a read without it runs at build time and gets baked into the prerendered page.
+- Form actions in `actions.ts` validate `FormData` with the local `str`/`int`/`oneOf` helpers, write inside `db.transaction` when they touch several rows, and every action ends with `refresh()` or `redirect()`. Nothing uses `revalidatePath`.
+- Schema changes go at the end of `MIGRATIONS` in `db.ts` as a new SQL string or a `(db) => {}` function. `PRAGMA user_version` counts what has run, so never edit or reorder an existing entry.
+- Tests sit next to their module (`src/lib/x.test.ts`) and cover pure functions only. Copy `src/lib/staples.test.ts`.
+- Next.js-generated route types are global: use `PageProps<"/route">` and `LayoutProps`, as the existing pages do.
+
+## Guardrails
+
+- Put testable logic in a pure module, not in `db.ts`, `data.ts` or `actions.ts`. Those import `server-only`, which throws when a Vitest file imports them.
+- On a fresh clone `npm run typecheck` fails with "Cannot find name 'PageProps'" until `npx next typegen`, `next dev` or `next build` has generated `.next/types`.
+- `data/` holds the local SQLite database and is gitignored. Set `RECIPE_GENIE_DB` to a scratch path rather than deleting or rewriting the real file.
+- `scripts/seed.ts` opens the database file directly and does not run migrations, so start the app once before seeding.
+- If preview colors do not match `src/app/globals.css` after switching branches, restart `next dev`.
+- Keep the block below. `next dev` re-adds it if removed; commit it with your work.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
