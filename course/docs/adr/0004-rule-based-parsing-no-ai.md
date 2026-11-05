@@ -1,3 +1,0 @@
-# Rule-based parsing and matching, with no AI
-
-Ingredient parsing, caption splitting, website import, aisle sorting and staple matching are all plain rules in code, and the app calls no AI model or paid API. At the start Claude recommended the Claude API for extracting recipes, and I chose no AI so the app stays free, works offline and gives the same answer every time, which also makes it easy to test. Website import still works without AI by reading the schema.org recipe data most recipe sites publish. The tradeoff is that Instagram, RedNote and PDF recipes have to be pasted and checked by hand, and the keyword rules sometimes guess an aisle wrong. Adding AI later would need a new ADR covering the provider, API keys, cost and testing.

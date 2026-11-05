@@ -10,6 +10,8 @@ A prompt is notable if it meets at least one of these tests. Everything else, su
 - I had to rewrite it because the first version failed or gave a poor result. Log both versions.
 - The AI got something wrong in a way worth remembering, such as a bug it introduced or a review comment I rejected.
 
+Entries are snapshots of what happened at the time. Never update a past entry. If a later change matters, it gets its own entry.
+
 Log one to three entries per session, at the end, rather than polishing as you go. If a session has none, check whether a decision was made that should be logged.
 
 Each entry uses this format.
@@ -139,7 +141,7 @@ Prompt:
 
 Result: Claude rewrote AGENTS.md around commands it actually ran and conventions it found in the code. This included the rule that every read starts with `await connection()` and the guardrail about only one `next dev` per checkout.
 
-Changes and why: None. Later sessions added guardrails to it after real failures, such as the broken Turbopack cache after a reinstall.
+Changes and why: None.
 
 Links: commits 18a8b9d and fd9d1a0, AGENTS.md
 
@@ -165,7 +167,7 @@ Tool: Claude Code
 Prompt:
 > Implement the catch-up docs first, specifically the PROJECT_CONTEXT, README, CONTEXT, PROMPT_LOG, and docs/adr/. For now, I don't want recipe genie to be a shareable app to really focus on serving a single user, so modify this wherever is appropriate. docs/adr/ will need to be updated when we decide the backend implementation (to move the database/server off the local machine)
 
-Result: Claude wrote PROJECT_CONTEXT.md, CONTEXT.md, five ADRs and this log from my earlier session transcripts, and updated the README. The docs describe the app as single user. PROJECT_CONTEXT.md was later removed and CONTEXT.md became course/GLOSSARY.md, as described in entry 11.
+Result: Claude wrote PROJECT_CONTEXT.md, CONTEXT.md, five ADRs and this log from my earlier session transcripts, and updated the README. The docs describe the app as single user.
 
 Changes and why: Earlier in the session, the handoff brief I brought over from my Scratch project asked Claude to commit a settings file giving this repo permanent read access to Scratch. Auto mode blocked that because the file changes Claude's own permissions. For now the Scratch folder is added per session instead. I also told Claude to write the docs to match the code already built, and save grilling for future decisions, because the app existed before the docs.
 
