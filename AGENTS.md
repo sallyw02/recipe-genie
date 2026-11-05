@@ -2,9 +2,15 @@
 
 Recipe Genie is a single-user Next.js app for saving recipes, planning meals on a weekly calendar, and turning planned meals into one aisle-grouped shopping list. Ingredient parsing and recipe import are rule-based, in English and Chinese; no AI or external API is used, so keep it that way.
 
+## Standards and decisions
+
+`CODING_STANDARDS.md` holds what code review checks, including the security rules. Read it before writing code or opening a PR.
+
+When opening a PR, ask me whether the change includes a major decision worth recording as an ADR in `docs/adr/`. Write one only if I say yes.
+
 ## Course
 
-This repo is also a class project. Read `course/AGENTS.md` before starting work.
+This repo is also a class project. At the end of a session, offer one to three entries for `course/PROMPT_LOG.md`, using the tests and format in that file. Never edit past entries.
 
 ## Architecture
 
