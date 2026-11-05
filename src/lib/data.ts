@@ -237,7 +237,6 @@ export interface ShoppingList {
   name: string;
   start_date: string | null;
   end_date: string | null;
-  share_token: string;
   created_at: string;
 }
 
@@ -281,12 +280,6 @@ function itemsFor(listId: number): ShoppingItem[] {
 export async function getShoppingList(id: number) {
   await connection();
   const list = db.prepare("SELECT * FROM shopping_lists WHERE id = ?").get(id) as ShoppingList | undefined;
-  return list ? { ...list, items: itemsFor(list.id), staples: readStaples() } : null;
-}
-
-export async function getSharedList(token: string) {
-  await connection();
-  const list = db.prepare("SELECT * FROM shopping_lists WHERE share_token = ?").get(token) as ShoppingList | undefined;
   return list ? { ...list, items: itemsFor(list.id), staples: readStaples() } : null;
 }
 

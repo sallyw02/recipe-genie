@@ -118,6 +118,36 @@ const MIGRATIONS: (string | ((db: Database.Database) => void))[] = [
       parseIngredientBlock(lines.join("\n")).forEach((p, i) => insert.run(id, i, p.raw, p.quantity, p.unit, p.name, p.note));
     }
   },
+  `
+  -- Sharing was removed. SQLite can't drop a UNIQUE column, so both tables are rebuilt.
+  -- This deletes all saved lists, which was agreed when sharing was removed.
+  -- Items go first because dropping a list would otherwise cascade into them.
+  DROP TABLE shopping_items;
+  DROP TABLE shopping_lists;
+
+  CREATE TABLE shopping_lists (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    start_date TEXT,
+    end_date TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE shopping_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    list_id INTEGER NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    quantity REAL,
+    unit TEXT,
+    aisle TEXT NOT NULL,
+    sources TEXT NOT NULL DEFAULT '[]',
+    checked INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    keep INTEGER NOT NULL DEFAULT 0,
+    have INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX shopping_items_list ON shopping_items(list_id);
+  `,
 ];
 
 export function addPresetCovers(db: Database.Database, stapleId: number, name: string) {

@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { CopyLink } from "@/components/copy-link";
 import { ShoppingListView } from "@/components/shopping-list";
-import { clearChecked, deleteList, renameList, resetShareLink } from "@/lib/actions";
+import { clearChecked, deleteList, renameList } from "@/lib/actions";
 import { getShoppingList } from "@/lib/data";
 import { formatRange } from "@/lib/dates";
 
@@ -37,11 +36,6 @@ async function ListView({ params }: Pick<PageProps<"/shopping/[id]">, "params">)
           {list.start_date && list.end_date && <p className="text-sm text-muted">Meals planned {formatRange(list.start_date, list.end_date)}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <CopyLink path={`/share/${list.share_token}`} />
-          <form action={resetShareLink}>
-            <input type="hidden" name="list_id" value={list.id} />
-            <button className="btn" title="Old links stop working">New link</button>
-          </form>
           <form action={clearChecked}>
             <input type="hidden" name="list_id" value={list.id} />
             <button className="btn">Clear checked</button>
@@ -52,7 +46,7 @@ async function ListView({ params }: Pick<PageProps<"/shopping/[id]">, "params">)
           </form>
         </div>
       </div>
-      <ShoppingListView items={list.items} staples={list.staples} target={{ listId: list.id }} />
+      <ShoppingListView items={list.items} staples={list.staples} listId={list.id} />
     </div>
   );
 }
