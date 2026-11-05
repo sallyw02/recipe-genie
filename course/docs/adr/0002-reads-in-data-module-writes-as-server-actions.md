@@ -1,0 +1,3 @@
+# Reads in one data module, writes as server actions
+
+All reads go through `src/lib/data.ts` and all writes are server actions in `src/lib/actions.ts`, called straight from forms. There are no REST endpoints. With one user and no other client, server actions are the shortest path from a form to the database, and keeping reads and writes in two files gives an agent one obvious place to look. The parsing, matching and aggregation rules live in pure modules so they can be unit tested without a database. The tradeoff is that there is no API another client, such as a phone app, could call, so one would have to be added if the app ever needs one.

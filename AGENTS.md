@@ -1,6 +1,10 @@
 # AGENTS.md
 
-Recipe Genie is a single-user Next.js app for saving recipes, planning meals on a weekly calendar, and turning planned meals into one aisle-grouped shopping list that friends can tick off from a share link. Ingredient parsing and recipe import are rule-based, in English and Chinese; no AI or external API is used, so keep it that way.
+Recipe Genie is a single-user Next.js app for saving recipes, planning meals on a weekly calendar, and turning planned meals into one aisle-grouped shopping list. Ingredient parsing and recipe import are rule-based, in English and Chinese; no AI or external API is used, so keep it that way.
+
+## Course
+
+This repo is also a class project. Read `course/AGENTS.md` before starting work.
 
 ## Architecture
 
@@ -44,6 +48,8 @@ Verify a change with `npm test && npm run lint && npm run typecheck`, plus `npm 
 - If preview colors do not match `src/app/globals.css` after switching branches, restart `next dev`.
 - Only one `next dev` can run per checkout. If startup fails with "Another next dev server is already running", reuse it on port 3000 or stop the PID it prints, rather than starting a second one.
 - Stop `next dev` before `npm ci` or `npm install`. A reinstall under a running server leaves a broken Turbopack cache, and every page fails with "Cannot find module 'next/dist/compiled/loader-runner'". A plain restart does not clear it: stop the server, delete `.next/dev`, then start it again.
+- The app has no login, so do not host it publicly until one is added.
+- Ask before adding any external service, AI model or paid API.
 - Keep the block below. `next dev` re-adds it if removed; commit it with your work.
 
 <!-- BEGIN:nextjs-agent-rules -->
