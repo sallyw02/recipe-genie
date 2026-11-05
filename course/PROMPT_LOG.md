@@ -1,18 +1,17 @@
 # Prompt Log
 
-This log records notable prompts I gave AI tools while building Recipe Genie, what came back, and how my prompting changed.
+This log is for the class learning objective, which is to understand where AI tools succeeded or failed and how I adapted my prompts and instructions over the weeks. It tracks my prompting practice, not the codebase. Features, design decisions and scope changes belong in commits and ADRs.
 
-A prompt is notable if it meets at least one of these tests. Everything else, such as small fixes, quick questions and "yes, go ahead" replies, stays out.
+Claude keeps this log by observing how I work with it. At the end of a session, Claude looks back at how I prompted and records an entry only if it sees one of these moments.
 
-- It starts a new stage or skill, such as the first `/grill-with-docs` run or the first `/implement` on a ticket.
-- It produces an artifact I keep, such as a spec, an ADR, a ticket set or a test suite.
-- It leads to a decision about scope, stack or design.
-- I had to rewrite it because the first version failed or gave a poor result. Log both versions.
-- The AI got something wrong in a way worth remembering, such as a bug it introduced or a review comment I rejected.
+- My prompting improved, such as a new habit that gave better results than what I did before.
+- A prompt failed or gave a poor result, and I changed how I asked. Log both versions.
+- The AI failed in a way that changed how I instruct it or check its work.
+- I changed how I use the tools or where my instructions live, such as turning a repeated request into a skill or a rule in AGENTS.md.
+
+A prompt does not qualify just because it built a feature, produced a document or led to a decision. Most sessions will have no entry, and that is fine.
 
 Entries are snapshots of what happened at the time. Never update a past entry. If a later change matters, it gets its own entry.
-
-Log one to three entries per session, at the end, rather than polishing as you go. If a session has none, check whether a decision was made that should be logged.
 
 Each entry uses this format.
 
@@ -23,13 +22,13 @@ Stage: planning | prototyping | implementation | testing | review | CI/CD
 Tool: Claude Code (skill or agent used, if any)
 
 Prompt:
-> exact prompt text
+> exact prompt text, plus the earlier version if this one replaced it
 
-Result: what the AI produced, in one or two sentences.
+Result: where the AI succeeded or failed, in one or two sentences.
 
-Changes and why: what I changed in the prompt or the plan afterward, and the reason. Write "None" if it worked as intended.
+Changes and why: what changed in how I prompt compared with before, and why this counts as an improvement or a key moment.
 
-Links: related PR, commit or file.
+Links: related PR, commit or file, if any.
 ```
 
 ## 1. Kickoff prompt for the first version
@@ -100,23 +99,7 @@ Changes and why: I chose "go with option 1 and build D with the presets". That m
 
 Links: commit 1a9f1b4, course/docs/adr/0005-staples-learn-covers-and-have-it-is-per-list.md
 
-## 5. English only, split combined lines and undo
-Date: 2026-11-03
-Stage: implementation
-Tool: Claude Code
-
-Prompt:
-> 1. for combined lines like salt and pepper, can you break it out into its individual words before it arrives on the list, because then it is obvious i have both from my staples?
-> 2. i don't want to deal with both chinese and english recipes, because now in my list i bothy have tomatoes and the chinese equivalent, i will only be adding english only recipes for now
-> 3. can there be added an undo feature when i am modifying the preview shopping list? e.g. say i accidentally pressed have it, how do i undo this latest action
-
-Result: Claude split lines like "salt and pepper to taste" into two ingredients, converted the one Chinese sample recipe to English, and added an undo history to the shopping preview. The parser still reads Chinese, but nothing in the app shows it.
-
-Changes and why: None. Narrowing to English-only content was a scope decision that removed duplicate items such as tomato appearing twice.
-
-Links: commit 1a9f1b4
-
-## 6. UI redesign in Claude Code after trying v0
+## 5. UI redesign in Claude Code after trying v0
 Date: 2026-11-03
 Stage: prototyping
 Tool: Claude Code
@@ -130,77 +113,3 @@ Result: Claude restyled the app with black, white and one accent color. In follo
 Changes and why: I first tried v0's GitHub import for design work. It did not give the look I wanted, so I dropped it and moved design back into Claude Code. That also keeps all my AI use in one place for grading. Naming a reference app and a three-color rule gave much better results than asking for something "less dull".
 
 Links: commits 9fb9016 and a1bcc7a
-
-## 7. Rewriting AGENTS.md with a skill
-Date: 2026-11-03
-Stage: planning
-Tool: Claude Code (agents-md skill)
-
-Prompt:
-> read and understand my codebase, and rewrite AGENTS.md file according to /agents-md
-
-Result: Claude rewrote AGENTS.md around commands it actually ran and conventions it found in the code. This included the rule that every read starts with `await connection()` and the guardrail about only one `next dev` per checkout.
-
-Changes and why: None.
-
-Links: commits 18a8b9d and fd9d1a0, AGENTS.md
-
-## 8. Discussing quick meals before building
-Date: 2026-11-03
-Stage: planning
-Tool: Claude Code
-
-Prompt:
-> The next feature i want to work on: Currently, you have to create a recipe for every dish you want to have and then drag that into your weekly planner. But I'm thinking of, this might take too long, but I just want to have a quicker way of bunching together like the meals I want to have without inputting the full recipe to include the steps and the different ingredients. For example, I just want to have like a very simple chicken and cabbage stir fry. And so then I would need chicken and cabbage for that dish. And this doesn't necessarily have to go in the recipe, or it can go in another section called like quick meals or something, not like full-blown recipes. Let's discuss together how best to implement this. It will probably also live in the recipe tab of the navigation.
-
-Result: Claude found that a recipe already needs only a title, so the slow part is the form and not the data model. It proposed three designs and recommended adding a kind flag to recipes so the planner and shopping list keep working unchanged.
-
-Changes and why: Nothing is built yet. Quick meals are a Priority 2 feature and a good candidate for a grilling session.
-
-Links: course/GLOSSARY.md, course/README.md
-
-## 9. Catch-up docs and dropping sharing
-Date: 2026-11-04
-Stage: planning
-Tool: Claude Code
-
-Prompt:
-> Implement the catch-up docs first, specifically the PROJECT_CONTEXT, README, CONTEXT, PROMPT_LOG, and docs/adr/. For now, I don't want recipe genie to be a shareable app to really focus on serving a single user, so modify this wherever is appropriate. docs/adr/ will need to be updated when we decide the backend implementation (to move the database/server off the local machine)
-
-Result: Claude wrote PROJECT_CONTEXT.md, CONTEXT.md, five ADRs and this log from my earlier session transcripts, and updated the README. The docs describe the app as single user.
-
-Changes and why: Earlier in the session, the handoff brief I brought over from my Scratch project asked Claude to commit a settings file giving this repo permanent read access to Scratch. Auto mode blocked that because the file changes Claude's own permissions. For now the Scratch folder is added per session instead. I also told Claude to write the docs to match the code already built, and save grilling for future decisions, because the app existed before the docs.
-
-Links: course/GLOSSARY.md, course/docs/adr/
-
-## 10. Removing the share function completely
-Date: 2026-11-04
-Stage: implementation
-Tool: Claude Code
-
-Prompt:
-> 1. permission is given to delete the existing lists as i want to focus on this revised version of app with no sharing function. In this case, could you implement removing it fully. If there are no other dangers to codebase to this, please implement now
-> 2. you can also document this decision in ADR 003
-
-Result: Claude removed the share page, buttons, actions and database column, and rebuilt the two shopping tables in a new migration. It tested the migration on a copy of my database before my real one was touched.
-
-Changes and why: I first asked what removal would cost before approving it. Claude warned that a simple table rebuild would cascade-delete every shopping item, and offered to keep the rows. I chose to lose the existing lists to focus on the revised app, which made the migration much simpler.
-
-Links: course/docs/adr/0003-single-user-no-sharing.md, src/lib/db.ts
-
-## 11. Separating class material from the long-term project
-Date: 2026-11-04
-Stage: planning
-Tool: Claude Code
-
-Prompt:
-> Since this is a personal project i would like to work on beyond the class assignment and specs, do the following
->    1. Group the class-only material in one place. Put it in a `course/` folder, or at least one clearly labeled section in PROJECT_CONTEXT.md. Do the same for any agent rule that exists only for the class, like "offer a PROMPT_LOG entry." That way removing it all later takes one edit.
->    2. Move your working preferences to your global `~/.claude/CLAUDE.md`. That's the "explain before acting, ask before big changes, plain language" part. It isn't specific to this project, and it will apply to every repo you work in.
->    3. Keep the class docs light. Log one to three entries per session, at the end, rather than polishing as you go.
-
-Result: Claude moved the class goals, timeline, prompt log and class-only agent rules into course/, moved my working preferences to my global CLAUDE.md, and left one Course section in AGENTS.md as the only link to that folder.
-
-Changes and why: None. This is a scope decision, because the app is now a personal project that outlasts the class.
-
-Links: course/README.md, AGENTS.md

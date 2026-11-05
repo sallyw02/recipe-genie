@@ -10,7 +10,7 @@ When opening a PR, ask me whether the change includes a major decision worth rec
 
 ## Course
 
-This repo is also a class project. At the end of a session, offer one to three entries for `course/PROMPT_LOG.md`, using the tests and format in that file. Never edit past entries.
+This repo is also a class project. At the end of a session, review how I prompted and add an entry to `course/PROMPT_LOG.md` only if it meets the tests in that file, then tell me what you added. Most sessions have no entry. Never edit past entries.
 
 ## Architecture
 
