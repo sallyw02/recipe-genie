@@ -7,39 +7,25 @@ import type { ShoppingItem } from "@/lib/data";
 import { isFoldedStaple, matchStaple, stockedIndex, type Staple, type StapleIndex } from "@/lib/staples";
 import { PencilIcon, TrashIcon } from "./icons";
 
-// Identifies the list either by id (owner) or by share token (friends).
-type Target = { listId: number } | { token: string };
-
-function targetFields(target: Target) {
-  return "token" in target ? { token: target.token } : { list_id: String(target.listId) };
-}
-
-function TargetInputs({ target }: { target: Target }) {
-  return Object.entries(targetFields(target)).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />);
-}
-
 export function ShoppingListView({
   items,
   staples,
-  target,
-  by,
+  listId,
 }: {
   items: ShoppingItem[];
   staples: Staple[];
-  target: Target;
-  by?: string;
+  listId: number;
 }) {
   const [optimistic, setOptimistic] = useOptimistic(items, (state, { id, checked }: { id: number; checked: boolean }) =>
     state.map((i) => (i.id === id ? { ...i, checked } : i)),
   );
   const addRef = useRef<HTMLFormElement>(null);
-  const isOwner = "listId" in target;
   // Edit and delete buttons stay hidden until asked for, to keep the list easy to scan while shopping.
   const [editMode, setEditMode] = useState(false);
 
   function toggle(item: ShoppingItem) {
     const fd = new FormData();
-    Object.entries(targetFields(target)).forEach(([k, v]) => fd.set(k, v));
+    fd.set("list_id", String(listId));
     fd.set("item_id", String(item.id));
     fd.set("checked", String(!item.checked));
     startTransition(async () => {
@@ -64,8 +50,7 @@ export function ShoppingListView({
         }}
         className="flex gap-2"
       >
-        <TargetInputs target={target} />
-        {by && <input type="hidden" name="by" value={by} />}
+        <input type="hidden" name="list_id" value={listId} />
         <input name="text" required placeholder="Add an item, e.g. 2 lemons or 500g chicken" className="input" />
         <button className="btn btn-primary shrink-0">Add</button>
       </form>
@@ -99,10 +84,10 @@ export function ShoppingListView({
                 <ItemRow
                   key={item.id}
                   item={item}
-                  target={target}
+                  listId={listId}
                   onToggle={() => toggle(item)}
                   editMode={editMode}
-                  canMarkStaple={isOwner && !matchStaple(item.name, stocked)}
+                  canMarkStaple={!matchStaple(item.name, stocked)}
                   isKeptStaple={item.keep && matchStaple(item.name, stocked) !== null}
                 />
               ))}
@@ -118,7 +103,7 @@ export function ShoppingListView({
             <span className="text-muted">: {folded.map((i) => i.name).join(", ")}</span>
           </summary>
           <p className="mt-2 text-xs text-muted">
-            {isOwner ? "Staples from your Profile, and things you said you have." : "Things the list owner already has at home."} Tap
+            Staples from your Profile, and things you said you have. Tap
             “Need it” to put one back on this list.
           </p>
           <ul className="mt-2 divide-y divide-line">
@@ -131,7 +116,7 @@ export function ShoppingListView({
                   {item.sources.length > 0 && <p className="text-xs text-muted">{item.sources.join(", ")}</p>}
                 </div>
                 <form action={setItemKeep}>
-                  <TargetInputs target={target} />
+                  <input type="hidden" name="list_id" value={listId} />
                   <input type="hidden" name="item_id" value={item.id} />
                   <input type="hidden" name="keep" value="true" />
                   <button className="btn btn-sm">Need it</button>
@@ -147,14 +132,14 @@ export function ShoppingListView({
 
 function ItemRow({
   item,
-  target,
+  listId,
   onToggle,
   editMode,
   canMarkStaple,
   isKeptStaple,
 }: {
   item: ShoppingItem;
-  target: Target;
+  listId: number;
   onToggle: () => void;
   editMode: boolean;
   canMarkStaple: boolean;
@@ -173,7 +158,7 @@ function ItemRow({
           }}
           className="flex gap-2"
         >
-          <TargetInputs target={target} />
+          <input type="hidden" name="list_id" value={listId} />
           <input type="hidden" name="item_id" value={item.id} />
           <input
             name="text"
@@ -193,14 +178,14 @@ function ItemRow({
           {item.sources.length > 0 && <span>For {item.sources.join(", ")}</span>}
           {canMarkStaple && (
             <form action={alwaysHaveItem}>
-              <TargetInputs target={target} />
+              <input type="hidden" name="list_id" value={listId} />
               <input type="hidden" name="item_id" value={item.id} />
               <button className="underline hover:text-ink">I always have this (add to Profile staples)</button>
             </form>
           )}
           {isKeptStaple && (
             <form action={setItemKeep}>
-              <TargetInputs target={target} />
+              <input type="hidden" name="list_id" value={listId} />
               <input type="hidden" name="item_id" value={item.id} />
               <input type="hidden" name="keep" value="false" />
               <button className="underline hover:text-ink">Don&apos;t need it after all (fold back into staples)</button>
@@ -237,7 +222,7 @@ function ItemRow({
             <PencilIcon />
           </button>
           <form action={removeItem} className="flex">
-            <TargetInputs target={target} />
+            <input type="hidden" name="list_id" value={listId} />
             <input type="hidden" name="item_id" value={item.id} />
             <button className="rounded p-1.5 text-danger hover:bg-surface-2" aria-label={`Delete ${item.name}`} title="Delete">
               <TrashIcon />

@@ -1,6 +1,5 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { CATEGORIES, guessSourceType, MEAL_SLOTS, SOURCE_TYPES } from "./constants";
@@ -218,10 +217,6 @@ export async function copyWeek(fd: FormData) {
 
 // ---------- Shopping lists ----------
 
-function newToken(): string {
-  return randomBytes(12).toString("base64url");
-}
-
 function insertItems(listId: number, inputs: AggregateInput[]) {
   const insert = db.prepare(
     "INSERT INTO shopping_items (list_id, name, quantity, unit, aisle, sources) VALUES (?, ?, ?, ?, ?, ?)",
@@ -254,8 +249,8 @@ export async function createListFromPlan(fd: FormData) {
   const listId = db.transaction(() => {
     const id = Number(
       db
-        .prepare("INSERT INTO shopping_lists (name, start_date, end_date, share_token) VALUES (?, ?, ?, ?)")
-        .run(name, start, end, newToken()).lastInsertRowid,
+        .prepare("INSERT INTO shopping_lists (name, start_date, end_date) VALUES (?, ?, ?)")
+        .run(name, start, end).lastInsertRowid,
     );
     insertItems(id, plannedInputsForActions(start, end));
     // Items you said you already have ("Have it") start folded away on this list.
@@ -289,40 +284,27 @@ export async function addRecipeToList(fd: FormData) {
   if (!Number.isFinite(listId) || !db.prepare("SELECT 1 FROM shopping_lists WHERE id = ?").get(listId)) {
     listId = Number(
       db
-        .prepare("INSERT INTO shopping_lists (name, share_token) VALUES (?, ?)")
-        .run(`${recipe.title} shopping`, newToken()).lastInsertRowid,
+        .prepare("INSERT INTO shopping_lists (name) VALUES (?)")
+        .run(`${recipe.title} shopping`).lastInsertRowid,
     );
   }
   mergeIntoList(listId, inputs);
   redirect(`/shopping/${listId}`);
 }
 
-function listIdForToken(token: string): number | null {
-  const row = db.prepare("SELECT id FROM shopping_lists WHERE share_token = ?").get(token) as { id: number } | undefined;
-  return row?.id ?? null;
-}
-
-// Lists can be changed by id (owner pages) or by share token (friends' pages).
-function resolveList(fd: FormData): number | null {
-  const token = str(fd, "token", 64);
-  if (token) return listIdForToken(token);
-  return int(fd, "list_id");
-}
-
 export async function addItemToList(fd: FormData) {
-  const listId = resolveList(fd);
+  const listId = int(fd, "list_id");
   const text = str(fd, "text", 200);
   if (!listId || !text) return;
-  const by = str(fd, "by", 40);
   mergeIntoList(
     listId,
-    parseIngredientBlock(text).map((p) => ({ name: p.name, quantity: p.quantity, unit: p.unit, sources: by ? [`added by ${by}`] : [] })),
+    parseIngredientBlock(text).map((p) => ({ name: p.name, quantity: p.quantity, unit: p.unit, sources: [] })),
   );
   refresh();
 }
 
 export async function setItemChecked(fd: FormData) {
-  const listId = resolveList(fd);
+  const listId = int(fd, "list_id");
   const itemId = int(fd, "item_id");
   if (!listId || !itemId) return;
   const checked = str(fd, "checked") === "true";
@@ -339,7 +321,7 @@ export async function setItemChecked(fd: FormData) {
 // Rewrites one line, e.g. "2 cans chickpeas" in place of "1 can black beans".
 // Where it came from and whether it's ticked are kept.
 export async function updateItem(fd: FormData) {
-  const listId = resolveList(fd);
+  const listId = int(fd, "list_id");
   const itemId = int(fd, "item_id");
   const text = str(fd, "text", 200);
   if (!listId || !itemId || !text) return;
@@ -356,7 +338,7 @@ export async function updateItem(fd: FormData) {
 }
 
 export async function removeItem(fd: FormData) {
-  const listId = resolveList(fd);
+  const listId = int(fd, "list_id");
   const itemId = int(fd, "item_id");
   if (listId && itemId) db.prepare("DELETE FROM shopping_items WHERE id = ? AND list_id = ?").run(itemId, listId);
   refresh();
@@ -375,12 +357,6 @@ export async function renameList(fd: FormData) {
   refresh();
 }
 
-export async function resetShareLink(fd: FormData) {
-  const listId = int(fd, "list_id");
-  if (listId) db.prepare("UPDATE shopping_lists SET share_token = ? WHERE id = ?").run(newToken(), listId);
-  refresh();
-}
-
 export async function deleteList(fd: FormData) {
   const listId = int(fd, "list_id");
   if (listId) db.prepare("DELETE FROM shopping_lists WHERE id = ?").run(listId);
@@ -390,7 +366,7 @@ export async function deleteList(fd: FormData) {
 
 // Pulls a staple back onto one list ("I need it this time"), or folds it away again.
 export async function setItemKeep(fd: FormData) {
-  const listId = resolveList(fd);
+  const listId = int(fd, "list_id");
   const itemId = int(fd, "item_id");
   if (!listId || !itemId) return;
   // "Need it" also undoes "Have it".
@@ -404,7 +380,6 @@ export async function setItemKeep(fd: FormData) {
 }
 
 // ---------- Staples (Profile) ----------
-// Owner only: these take list ids, never share tokens, so friends can't change your Profile.
 
 // Adds a staple (or restocks an existing one) along with its preset pairings.
 function insertStaple(name: string) {
