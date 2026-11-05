@@ -28,7 +28,7 @@ Avoid: Label, keyword
 
 **Meal Plan**:
 The calendar of meals I intend to cook, viewed one week at a time.
-Avoid: Schedule, calendar, menu
+Avoid: Schedule, menu
 
 **Planned Meal**:
 One entry on the Meal Plan, placed on a date and a Meal Slot. It points to a Recipe with a number of servings, or it is a Custom Meal.

@@ -23,8 +23,8 @@ Recipes, the meal planner, shopping lists and staples are built, with unit tests
 Next is the Alpha Release and backlog. After that, these are the priorities until they move to the backlog.
 
 1. Quick meals. A faster way to plan a simple dish with only a title and a few ingredients. The recommended design is a recipe with a kind flag, so the planner and shopping list keep working unchanged.
-2. Move off my laptop. Hosting is not decided, and ADR 0001 will be updated when it is.
+2. Move off my laptop. Hosting is not decided, and ADR 0001 will be superseded when it is.
 
 Stretch goals are using the app from my phone's home screen once it is hosted, and better import from Instagram, RedNote and PDFs. That import would need a new decision, because the current rule is no AI in the product.
 
-End-to-end testing, CI, the PR review tool and hosting are not decided yet.
+End-to-end testing, CI, an automated GitHub review tool and hosting are not decided yet.

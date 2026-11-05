@@ -157,21 +157,7 @@ Changes and why: Nothing is built yet. Quick meals are a Priority 2 feature and 
 
 Links: course/GLOSSARY.md, course/README.md
 
-## 9. Switching the final project from Scratch to Recipe Genie
-Date: 2026-11-04
-Stage: planning
-Tool: Claude Code
-
-Prompt:
-> I am going to be changing my project idea to another app - recipe-genie - as opposed to the scratch golf idea, but I want to keep the core pieces we worked on together e.g. the level of documentation, the AI-native workflows to the other project so I can catch up/cover all the elements for my assignment. Can you go through key pieces of decisions/workflows we made for scratch golf that I need the other agent to recreate for my new project
-
-Result: Claude wrote a handoff brief in the Scratch repo. It lists the docs to recreate, the Matt Pocock skills workflow and the generic rules worth keeping, and says not to copy any golf content.
-
-Changes and why: I asked Claude to state that code review means `/mattpocock-skills:code-review` and not the built-in review, and to make the Scratch folder readable from the new repo. Writing a handoff file let a fresh session in another repo pick up the work without retelling it.
-
-Links: RECIPE_GENIE_HANDOFF.md in the Scratch repo
-
-## 10. Catch-up docs and dropping sharing
+## 9. Catch-up docs and dropping sharing
 Date: 2026-11-04
 Stage: planning
 Tool: Claude Code
@@ -179,13 +165,13 @@ Tool: Claude Code
 Prompt:
 > Implement the catch-up docs first, specifically the PROJECT_CONTEXT, README, CONTEXT, PROMPT_LOG, and docs/adr/. For now, I don't want recipe genie to be a shareable app to really focus on serving a single user, so modify this wherever is appropriate. docs/adr/ will need to be updated when we decide the backend implementation (to move the database/server off the local machine)
 
-Result: Claude wrote PROJECT_CONTEXT.md, CONTEXT.md, five ADRs and this log from my earlier session transcripts, and updated the README. The docs describe the app as single user.
+Result: Claude wrote PROJECT_CONTEXT.md, CONTEXT.md, five ADRs and this log from my earlier session transcripts, and updated the README. The docs describe the app as single user. PROJECT_CONTEXT.md was later removed and CONTEXT.md became course/GLOSSARY.md, as described in entry 11.
 
-Changes and why: Earlier in the session, the handoff asked Claude to commit a settings file giving this repo permanent read access to Scratch. Auto mode blocked that because the file changes Claude's own permissions. For now the Scratch folder is added per session instead. I also told Claude to write the docs to match the code already built, and save grilling for future decisions, because the app existed before the docs.
+Changes and why: Earlier in the session, the handoff brief I brought over from my Scratch project asked Claude to commit a settings file giving this repo permanent read access to Scratch. Auto mode blocked that because the file changes Claude's own permissions. For now the Scratch folder is added per session instead. I also told Claude to write the docs to match the code already built, and save grilling for future decisions, because the app existed before the docs.
 
 Links: course/GLOSSARY.md, course/docs/adr/
 
-## 11. Removing the share function completely
+## 10. Removing the share function completely
 Date: 2026-11-04
 Stage: implementation
 Tool: Claude Code
@@ -200,7 +186,7 @@ Changes and why: I first asked what removal would cost before approving it. Clau
 
 Links: course/docs/adr/0003-single-user-no-sharing.md, src/lib/db.ts
 
-## 12. Separating class material from the long-term project
+## 11. Separating class material from the long-term project
 Date: 2026-11-04
 Stage: planning
 Tool: Claude Code
