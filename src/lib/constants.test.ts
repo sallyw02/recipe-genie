@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { cleanText, isRowId, likePattern, storableInt } from "./constants";
+
+describe("isRowId", () => {
+  it("accepts IDs Postgres can store", () => {
+    expect(isRowId(1)).toBe(true);
+    expect(isRowId(2147483647)).toBe(true);
+  });
+
+  it("rejects values that would make Postgres raise an error", () => {
+    expect(isRowId(NaN)).toBe(false);
+    expect(isRowId(1.5)).toBe(false);
+    expect(isRowId(0)).toBe(false);
+    expect(isRowId(2147483648)).toBe(false);
+  });
+});
+
+describe("storableInt", () => {
+  it("keeps numbers an INTEGER column can hold", () => {
+    expect(storableInt(4)).toBe(4);
+    expect(storableInt(null)).toBeNull();
+  });
+
+  it("turns numbers Postgres would reject into blanks", () => {
+    expect(storableInt(3000000000)).toBeNull();
+  });
+});
+
+describe("cleanText", () => {
+  it("removes NUL characters and keeps everything else", () => {
+    expect(cleanText("sa\0lt 盐")).toBe("salt 盐");
+  });
+});
+
+describe("likePattern", () => {
+  it("wraps the term so it matches anywhere", () => {
+    expect(likePattern("egg")).toBe("%egg%");
+  });
+
+  it("matches a backslash literally on Postgres", () => {
+    expect(likePattern("a\\b")).toBe("%a\\\\b%");
+  });
+
+  it("keeps % and _ as wildcards, as they were on SQLite", () => {
+    expect(likePattern("5%_")).toBe("%5%_%");
+  });
+
+  it("removes NUL characters", () => {
+    expect(likePattern("e\0gg")).toBe("%egg%");
+  });
+});
