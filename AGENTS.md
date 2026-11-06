@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Recipe Genie is a single-user Next.js app for saving recipes, planning meals on a weekly calendar, and turning planned meals into one aisle-grouped shopping list. Ingredient parsing and recipe import are rule-based, in English and Chinese; no AI or external API is used, so keep it that way.
+Recipe Genie is a Next.js app, hosted on Vercel with Supabase for Postgres and logins, where each person has a private account for saving recipes, planning meals on a weekly calendar, and turning planned meals into one aisle-grouped shopping list. Ingredient parsing and recipe import are rule-based, in English and Chinese, and use no AI.
 
 ## Standards and decisions
 
@@ -17,7 +17,8 @@ This repo is also a class project. At the end of a session, review how I prompte
 - `src/app/`: App Router pages. Each is a server component that wraps its data-reading part in `<Suspense>` and reads through `src/lib/data.ts`.
 - `src/components/`: mostly client components (forms, lists) that call server actions.
 - `src/lib/data.ts`: all reads. `src/lib/actions.ts`: all writes, as `"use server"` actions.
-- `src/lib/db.ts`: the better-sqlite3 connection and the `MIGRATIONS` array.
+- `src/lib/db.ts`: the Postgres connection, through Supabase's transaction pooler. `db/migrations/` holds the schema.
+- `src/lib/session.ts`, `src/lib/supabase.ts` and `src/proxy.ts`: login and sessions.
 - Pure logic with tests: `ingredients.ts` (parse, convert units, aggregate, aisles), `staples.ts`, `recipe-import.ts` (schema.org JSON-LD), `recipe-text.ts` (pasted captions), `dates.ts`.
 - Main flow: `src/app/shopping/page.tsx` → `getPlannedShopping` in `data.ts` → `aggregateIngredients` in `ingredients.ts`; saving it goes through `createListFromPlan` in `actions.ts`.
 
@@ -31,30 +32,29 @@ npm run lint
 npx next typegen               # needed once on a fresh clone, see Guardrails
 npm run typecheck
 npm run build                  # catches prerender errors that typecheck misses
-npm run dev                    # http://localhost:3000, creates data/recipe-genie.db
-npm run seed                   # sample recipes and plan; needs the app started once
+npm run dev                    # http://localhost:3000, needs .env.local
+npm run migrate                # applies new files in db/migrations
+npm run seed -- you@example.com   # sample recipes and plan for one account
 ```
 
 Verify a change with `npm test && npm run lint && npm run typecheck`, plus `npm run build` when pages or data reads changed.
 
 ## Conventions
 
-- Every exported async read in `data.ts` starts with `await connection()`. better-sqlite3 is synchronous, so a read without it runs at build time and gets baked into the prerendered page.
-- Form actions in `actions.ts` validate `FormData` with the local `str`/`int`/`oneOf` helpers, write inside `db.transaction` when they touch several rows, and every action ends with `refresh()` or `redirect()`. Nothing uses `revalidatePath`.
-- Schema changes go at the end of `MIGRATIONS` in `db.ts` as a new SQL string or a `(db) => {}` function. `PRAGMA user_version` counts what has run, so never edit or reorder an existing entry.
-- Tests sit next to their module (`src/lib/x.test.ts`) and cover pure functions only. Copy `src/lib/staples.test.ts`.
+- Every exported async read in `data.ts` starts with `await connection()`. A read without it can run at build time and get baked into the prerendered page.
+- Form actions in `actions.ts` validate `FormData` with the local `str`/`int`/`oneOf` helpers, write inside `sql.begin` when they touch several rows, and every action ends with `refresh()` or `redirect()`. Nothing uses `revalidatePath`.
+- Schema changes go in a new file in `db/migrations`, applied with `npm run migrate`. Never edit one that has been applied.
+- Tests sit next to their module (`src/lib/x.test.ts`). Copy `src/lib/staples.test.ts` for pure functions. `src/lib/isolation.test.ts` runs the real reads and writes against an in-memory Postgres.
 - Next.js-generated route types are global: use `PageProps<"/route">` and `LayoutProps`, as the existing pages do.
 
 ## Guardrails
 
-- Put testable logic in a pure module, not in `db.ts`, `data.ts` or `actions.ts`. Those import `server-only`, which throws when a Vitest file imports them.
+- Put testable logic in a pure module, not in `db.ts`, `data.ts` or `actions.ts`. Those import `server-only`, which throws in a Vitest file unless it is mocked.
 - On a fresh clone `npm run typecheck` fails with "Cannot find name 'PageProps'" until `npx next typegen`, `next dev` or `next build` has generated `.next/types`.
-- `data/` holds the local SQLite database and is gitignored. Set `RECIPE_GENIE_DB` to a scratch path rather than deleting or rewriting the real file.
-- `scripts/seed.ts` opens the database file directly and does not run migrations, so start the app once before seeding.
+- Local development and the live app share one Supabase project, so `npm run dev`, `npm run migrate` and `npm run seed` all touch live data. Vercel does not run migrations. See `docs/deploy.md`.
 - If preview colors do not match `src/app/globals.css` after switching branches, restart `next dev`.
 - Only one `next dev` can run per checkout. If startup fails with "Another next dev server is already running", reuse it on port 3000 or stop the PID it prints, rather than starting a second one.
 - Stop `next dev` before `npm ci` or `npm install`. A reinstall under a running server leaves a broken Turbopack cache, and every page fails with "Cannot find module 'next/dist/compiled/loader-runner'". A plain restart does not clear it: stop the server, delete `.next/dev`, then start it again.
-- The app has no login, so other devices on the same network may be able to open it while `next dev` runs. Do not host it publicly until a login is added.
 - Ask before adding any external service, AI model or paid API.
 - Keep the block below. `next dev` re-adds it if removed; commit it with your work.
 

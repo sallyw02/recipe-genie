@@ -10,7 +10,7 @@ Name things after the domain terms the app already uses, so an item on a saved l
 
 Never commit secrets. Keys and database URLs live in `.env.local` and the host's environment settings, never in a tracked file. New environment variables go in `.env.example` with placeholder values. Server-only keys never reach client code.
 
-Recipe Genie has no accounts yet, so queries have no ownership scoping, and it must not be reachable from the public internet without a login. Once accounts exist, every read and write must be scoped to the signed-in user's ID from the session, with a test proving one user cannot reach another's data.
+Each person has a private account. Every read and write must be scoped to the signed-in user's ID from the session, with a test proving one user cannot reach another's data.
 
 Validate all user input on the server, even when the form also validates it.
 
