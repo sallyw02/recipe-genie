@@ -9,7 +9,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 const ALICE = "00000000-0000-4000-8000-00000000000a";
 const BEN = "00000000-0000-4000-8000-00000000000b";
 
-const session = vi.hoisted(() => ({ userId: null as string | null }));
+const session = vi.hoisted(() => ({
+  userId: null as string | null,
+  resetLink: false,
+  updateUser: (() => Promise.resolve({ error: null })) as (change: { password: string }) => Promise<{ error: null }>,
+}));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ connection: async () => {} }));
@@ -19,7 +23,10 @@ vi.mock("next/navigation", () => ({
     throw new Error(`REDIRECT ${to}`);
   },
 }));
-vi.mock("./supabase", () => ({ supabaseServer: async () => ({}) }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ has: () => session.resetLink, delete: () => {} }),
+}));
+vi.mock("./supabase", () => ({ supabaseServer: async () => ({ auth: { updateUser: session.updateUser } }) }));
 vi.mock("./session", () => ({
   requireUserId: async () => {
     if (!session.userId) throw new Error("REDIRECT /login");
@@ -191,6 +198,22 @@ describe("private data", () => {
     await db.exec(`DELETE FROM auth.users WHERE id = '${BEN}'`);
     expect(await sql`SELECT 1 FROM staples WHERE user_id = ${BEN}`).toHaveLength(0);
     expect(await sql`SELECT 1 FROM shopping_lists WHERE user_id = ${BEN}`).toHaveLength(0);
+  });
+});
+
+describe("changing a password", () => {
+  const change = () => actions.updatePassword({}, form({ password: "new-password", confirm: "new-password" }));
+
+  it("needs a reset link, not just a signed-in session", async () => {
+    const updateUser = vi.spyOn(session, "updateUser");
+    session.userId = ALICE;
+    session.resetLink = false;
+    await expect(change()).resolves.toMatchObject({ error: expect.stringContaining("reset link") });
+    expect(updateUser).not.toHaveBeenCalled();
+
+    session.resetLink = true;
+    await expect(change()).rejects.toThrow("REDIRECT /");
+    expect(updateUser).toHaveBeenCalledWith({ password: "new-password" });
   });
 });
 

@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isPublicPath, isSignedOutPath } from "./lib/auth";
+import { isPublicPath, isSignedOutPath, RESET_COOKIE } from "./lib/auth";
 
 // Refreshes the session and sends visitors to the right side of the login. This is only
 // a convenience: data.ts and actions.ts each check the session for themselves.
@@ -24,7 +24,9 @@ export async function proxy(request: NextRequest) {
   const signedIn = Boolean(data?.claims.sub);
   const { pathname } = request.nextUrl;
 
-  if (signedIn ? isSignedOutPath(pathname) : !isPublicPath(pathname)) {
+  const needsResetLink = pathname === "/reset-password" && !request.cookies.has(RESET_COOKIE);
+
+  if (signedIn ? isSignedOutPath(pathname) || needsResetLink : !isPublicPath(pathname)) {
     const target = request.nextUrl.clone();
     target.pathname = signedIn ? "/" : "/login";
     target.search = "";

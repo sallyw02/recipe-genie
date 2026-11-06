@@ -2,8 +2,8 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
-import { isEmail, passwordProblem } from "./auth";
+import { cookies, headers } from "next/headers";
+import { isEmail, passwordProblem, RESET_COOKIE } from "./auth";
 import { CATEGORIES, cleanText, guessSourceType, isRowId, MEAL_SLOTS, SOURCE_TYPES } from "./constants";
 import { plannedIngredientInputs } from "./data";
 import { addDays, formatRange, isISODate } from "./dates";
@@ -107,12 +107,14 @@ export async function requestPasswordReset(_prev: FormState, fd: FormData): Prom
   const supabase = await supabaseServer();
   // The reply is the same either way, so this page can't reveal who has an account.
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${origin}/auth/callback` });
-  if (error?.status === 429) return { error: "Too many attempts. Wait a little and try again." };
+  if (error?.status === 429) return { error: "Reset emails are limited. Wait up to an hour and try again." };
   return { notice: "If that email has an account, a reset link is on its way." };
 }
 
 export async function updatePassword(_prev: FormState, fd: FormData): Promise<FormState> {
   await requireUserId();
+  const store = await cookies();
+  if (!store.has(RESET_COOKIE)) return { error: "This page needs a fresh reset link. Ask for a new one from the login page." };
   const problem = passwordProblem(password(fd));
   if (problem) return { error: problem };
   if (password(fd) !== password(fd, "confirm")) return { error: "Those passwords don't match." };
@@ -120,6 +122,7 @@ export async function updatePassword(_prev: FormState, fd: FormData): Promise<Fo
   const { error } = await supabase.auth.updateUser({ password: password(fd) });
   if (error?.code === "same_password") return { error: "Choose a different password from your current one." };
   if (error) return { error: "Couldn't update your password. Try the reset link again." };
+  store.delete(RESET_COOKIE);
   redirect("/");
 }
 

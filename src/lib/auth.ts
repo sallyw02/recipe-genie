@@ -4,6 +4,10 @@ export const MIN_PASSWORD_LENGTH = 8;
 // Supabase hashes passwords with bcrypt, which ignores anything past 72 bytes.
 export const MAX_PASSWORD_BYTES = 72;
 
+// Only an emailed reset link may set a new password, for this long after it is opened.
+export const RESET_COOKIE = "password_reset";
+export const RESET_WINDOW_SECONDS = 15 * 60;
+
 // Pages for people who are signed out. Signed-in visitors are sent home from these.
 const SIGNED_OUT_PATHS = ["/login", "/signup", "/forgot-password"];
 // The emailed reset link lands here, before it has created a session.
