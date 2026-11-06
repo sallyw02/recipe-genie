@@ -219,7 +219,7 @@ export async function createListFromPlan(fd: FormData) {
       INSERT INTO shopping_lists (name, start_date, end_date) VALUES (${name}, ${start}, ${end}) RETURNING id`;
     await insertItems(tx, id, inputs);
     // Items you said you already have ("Have it") start folded away on this list.
-    const have = fd.getAll("have").map((v) => cleanString(v, 200)).filter(Boolean).slice(0, 500);
+    const have = fd.getAll("have").map((v) => cleanString(v)).filter(Boolean).slice(0, 500);
     for (const name of have) await tx`UPDATE shopping_items SET have = 1 WHERE list_id = ${id} AND name = ${name}`;
     return id;
   });
@@ -362,7 +362,7 @@ export type PreviewChange =
   | { kind: "cover"; staple: string; cover: string };
 
 export async function alwaysHaveFromPreview(name: string): Promise<PreviewChange | null> {
-  const [staple] = parseStapleNames(cleanString(name, 200));
+  const [staple] = parseStapleNames(cleanString(name));
   if (!staple) return null;
   const [before] = await sql<{ low: number }[]>`SELECT low FROM staples WHERE name = ${staple}`;
   await sql.begin((tx) => insertStaple(tx, staple));
@@ -371,7 +371,7 @@ export async function alwaysHaveFromPreview(name: string): Promise<PreviewChange
 }
 
 export async function coverFromPreview(stapleName: string, cover: string): Promise<PreviewChange | null> {
-  const staple = cleanString(stapleName, 60);
+  const staple = cleanString(stapleName);
   const name = normalizeName(cleanString(cover, 60));
   if (!staple || !name) return null;
   const [row] = await sql<{ id: number }[]>`SELECT id FROM staples WHERE name = ${staple}`;
@@ -383,14 +383,14 @@ export async function coverFromPreview(stapleName: string, cover: string): Promi
 }
 
 export async function undoPreviewChange(change: PreviewChange) {
-  if (change.kind === "staple") {
-    const name = cleanString(change.name, 60);
+  if (change?.kind === "staple") {
+    const name = cleanString(change.name);
     // A brand-new staple is removed; an existing one goes back to how it was.
     if (change.created) await sql`DELETE FROM staples WHERE name = ${name}`;
     else await sql`UPDATE staples SET low = ${change.wasLow ? 1 : 0} WHERE name = ${name}`;
-  } else if (change.kind === "cover") {
-    const staple = cleanString(change.staple, 60);
-    const cover = cleanString(change.cover, 60);
+  } else if (change?.kind === "cover") {
+    const staple = cleanString(change.staple);
+    const cover = cleanString(change.cover);
     await sql`DELETE FROM staple_covers WHERE name = ${cover} AND staple_id = (SELECT id FROM staples WHERE name = ${staple})`;
   }
   refresh();
