@@ -188,10 +188,16 @@ export async function copyWeek(fd: FormData) {
 // ---------- Shopping lists ----------
 
 async function insertItems(tx: Transaction, listId: number, inputs: AggregateInput[]) {
-  for (const item of aggregateIngredients(inputs)) {
-    await tx`INSERT INTO shopping_items (list_id, name, quantity, unit, aisle, sources)
-             VALUES (${listId}, ${item.name}, ${item.quantity}, ${item.unit}, ${item.aisle}, ${JSON.stringify(item.sources)})`;
-  }
+  const rows = aggregateIngredients(inputs).map((item) => ({
+    list_id: listId,
+    name: item.name,
+    quantity: item.quantity,
+    unit: item.unit,
+    aisle: item.aisle,
+    sources: JSON.stringify(item.sources),
+  }));
+  // One statement, because each statement is a network round trip to the database.
+  if (rows.length) await tx`INSERT INTO shopping_items ${tx(rows)}`;
 }
 
 // Re-aggregates the list's unchecked items with new ones, so "2 eggs" + "3 eggs" becomes "5 eggs".
@@ -220,7 +226,7 @@ export async function createListFromPlan(fd: FormData) {
     await insertItems(tx, id, inputs);
     // Items you said you already have ("Have it") start folded away on this list.
     const have = fd.getAll("have").map((v) => cleanString(v)).filter(Boolean).slice(0, 500);
-    for (const name of have) await tx`UPDATE shopping_items SET have = 1 WHERE list_id = ${id} AND name = ${name}`;
+    if (have.length) await tx`UPDATE shopping_items SET have = 1 WHERE list_id = ${id} AND name IN ${tx(have)}`;
     return id;
   });
   redirect(`/shopping/${listId}`);
