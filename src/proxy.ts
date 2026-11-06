@@ -6,13 +6,16 @@ import { isPublicPath, isSignedOutPath } from "./lib/auth";
 // a convenience: data.ts and actions.ts each check the session for themselves.
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
+  let cacheHeaders: Record<string, string> = {};
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
     cookies: {
       getAll: () => request.cookies.getAll(),
-      setAll: (list) => {
+      setAll: (list, headers) => {
         list.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
         list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        // Stops a shared cache from serving one person's session to someone else.
+        cacheHeaders = headers;
       },
     },
   });
@@ -28,8 +31,9 @@ export async function proxy(request: NextRequest) {
     const redirect = NextResponse.redirect(target);
     // A redirect still has to carry any refreshed session cookies.
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
-    return redirect;
+    response = redirect;
   }
+  Object.entries(cacheHeaders).forEach(([name, value]) => response.headers.set(name, value));
   return response;
 }
 

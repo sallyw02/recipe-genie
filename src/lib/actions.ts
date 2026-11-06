@@ -86,9 +86,11 @@ export async function signUp(_prev: FormState, fd: FormData): Promise<FormState>
   const problem = passwordProblem(password(fd));
   if (problem) return { error: problem };
   const supabase = await supabaseServer();
-  const { error } = await supabase.auth.signUp({ email, password: password(fd) });
+  const { data, error } = await supabase.auth.signUp({ email, password: password(fd) });
   if (error?.code === "user_already_exists") return { error: "That email already has an account. Try logging in." };
   if (error) return { error: error.status === 429 ? "Too many attempts. Wait a little and try again." : "Couldn't create your account. Try again." };
+  // No session means Supabase is set to confirm email addresses first.
+  if (!data.session) return { notice: "Check your email to confirm your account, then log in." };
   redirect("/");
 }
 
@@ -540,7 +542,7 @@ export async function alwaysHaveItem(fd: FormData) {
   if (!item) return;
   await sql.begin(async (tx) => {
     await insertStaple(tx, item.name, userId);
-    await tx`UPDATE shopping_items SET keep = 0, have = 0 WHERE id = ${itemId}`;
+    await tx`UPDATE shopping_items SET keep = 0, have = 0 WHERE id = ${itemId} AND ${inOwnList(listId, userId)}`;
   });
   refresh();
 }
