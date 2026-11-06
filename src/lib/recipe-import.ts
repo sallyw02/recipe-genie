@@ -2,7 +2,7 @@
 // data as JSON-LD for search engines; we read that. Social posts usually don't,
 // so we fall back to the page's description text and split it heuristically.
 
-import type { Category } from "./constants";
+import { type Category, cleanText, storableInt } from "./constants";
 import { splitRecipeText } from "./recipe-text";
 
 export interface RecipeDraft {
@@ -195,6 +195,23 @@ export function extractRecipeFromHtml(html: string): ExtractResult {
     draft.description = split.ingredients.length ? split.notes.join("\n") : description;
   }
   return { draft, method: draft.ingredients.length ? "description" : "none" };
+}
+
+// Imported pages can hold values Postgres refuses, such as huge numbers or NUL characters.
+export function draftForStorage(draft: RecipeDraft): RecipeDraft {
+  return {
+    ...draft,
+    title: cleanText(draft.title),
+    description: cleanText(draft.description),
+    imageUrl: cleanText(draft.imageUrl),
+    cuisine: cleanText(draft.cuisine),
+    servings: storableInt(draft.servings),
+    prepMinutes: storableInt(draft.prepMinutes),
+    cookMinutes: storableInt(draft.cookMinutes),
+    ingredients: draft.ingredients.map(cleanText),
+    instructions: draft.instructions.map(cleanText),
+    tags: draft.tags.map(cleanText),
+  };
 }
 
 export async function fetchRecipePage(url: string): Promise<string> {

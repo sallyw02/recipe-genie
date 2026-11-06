@@ -62,3 +62,19 @@ export const COMMON_CUISINES = [
 export function isRowId(n: number): boolean {
   return Number.isInteger(n) && n > 0 && n <= 2147483647;
 }
+
+// Imported numbers have no upper limit, so anything Postgres can't store becomes blank.
+export function storableInt(n: number | null): number | null {
+  return n !== null && isRowId(n) ? n : null;
+}
+
+// Postgres refuses text containing a NUL character.
+export function cleanText(s: string): string {
+  return s.replaceAll("\0", "");
+}
+
+// A "contains" pattern for LIKE. Postgres treats a backslash as an escape, so it's doubled
+// to match a literal backslash. % and _ stay wildcards.
+export function likePattern(term: string): string {
+  return `%${cleanText(term).replaceAll("\\", "\\\\")}%`;
+}

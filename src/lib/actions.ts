@@ -2,8 +2,8 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { CATEGORIES, guessSourceType, isRowId, MEAL_SLOTS, SOURCE_TYPES } from "./constants";
-import { plannedInputsForActions } from "./data";
+import { CATEGORIES, cleanText, guessSourceType, isRowId, MEAL_SLOTS, SOURCE_TYPES } from "./constants";
+import { plannedIngredientInputs } from "./data";
 import { addDays, formatRange, isISODate } from "./dates";
 import { sql, type Transaction } from "./db";
 import {
@@ -14,16 +14,19 @@ import {
   parseIngredientBlock,
   parseIngredientLine,
 } from "./ingredients";
-import { extractRecipeFromHtml, fetchRecipePage, type RecipeDraft } from "./recipe-import";
+import { draftForStorage, extractRecipeFromHtml, fetchRecipePage, type RecipeDraft } from "./recipe-import";
 import { parseStapleNames, presetCovers } from "./staples";
 
 export interface FormState {
   error?: string;
 }
 
+function cleanString(v: unknown, max = 20000): string {
+  return typeof v === "string" ? cleanText(v).trim().slice(0, max) : "";
+}
+
 function str(fd: FormData, key: string, max = 20000): string {
-  const v = fd.get(key);
-  return typeof v === "string" ? v.trim().slice(0, max) : "";
+  return cleanString(fd.get(key), max);
 }
 
 function int(fd: FormData, key: string): number | null {
@@ -125,7 +128,7 @@ export async function importRecipeFromUrl(_prev: FormState, fd: FormData): Promi
   if (method === "none" && !draft.title) {
     return { error: "No recipe found on that page. Try “Add manually” and paste the text instead." };
   }
-  const id = await insertDraft(draft, url);
+  const id = await insertDraft(draftForStorage(draft), url);
   redirect(method === "structured" ? `/recipes/${id}?imported=1` : `/recipes/${id}/edit?imported=partial`);
 }
 
@@ -193,16 +196,16 @@ async function insertItems(tx: Transaction, listId: number, inputs: AggregateInp
 
 // Re-aggregates the list's unchecked items with new ones, so "2 eggs" + "3 eggs" becomes "5 eggs".
 // Checked items are already bought and stay untouched.
-async function mergeIntoList(listId: number, inputs: AggregateInput[]) {
-  await sql.begin(async (tx) => {
-    const existing = await tx<{ name: string; quantity: number | null; unit: string | null; sources: string }[]>`
-      SELECT name, quantity, unit, sources FROM shopping_items WHERE list_id = ${listId} AND checked = 0 ORDER BY id`;
-    await tx`DELETE FROM shopping_items WHERE list_id = ${listId} AND checked = 0`;
-    await insertItems(tx, listId, [
-      ...existing.map((e) => ({ name: e.name, quantity: e.quantity, unit: e.unit, sources: JSON.parse(e.sources) as string[] })),
-      ...inputs,
-    ]);
-  });
+async function mergeIntoList(tx: Transaction, listId: number, inputs: AggregateInput[]) {
+  // Two merges at once would each re-add the same items, so they take turns.
+  await tx`SELECT 1 FROM shopping_lists WHERE id = ${listId} FOR UPDATE`;
+  const existing = await tx<{ name: string; quantity: number | null; unit: string | null; sources: string }[]>`
+    SELECT name, quantity, unit, sources FROM shopping_items WHERE list_id = ${listId} AND checked = 0 ORDER BY id`;
+  await tx`DELETE FROM shopping_items WHERE list_id = ${listId} AND checked = 0`;
+  await insertItems(tx, listId, [
+    ...existing.map((e) => ({ name: e.name, quantity: e.quantity, unit: e.unit, sources: JSON.parse(e.sources) as string[] })),
+    ...inputs,
+  ]);
 }
 
 export async function createListFromPlan(fd: FormData) {
@@ -210,13 +213,13 @@ export async function createListFromPlan(fd: FormData) {
   const end = str(fd, "end");
   if (!isISODate(start) || !isISODate(end) || end < start) return;
   const name = str(fd, "name", 120) || `Groceries ${formatRange(start, end)}`;
-  const inputs = await plannedInputsForActions(start, end);
+  const inputs = await plannedIngredientInputs(start, end);
   const listId = await sql.begin(async (tx) => {
     const [{ id }] = await tx<{ id: number }[]>`
       INSERT INTO shopping_lists (name, start_date, end_date) VALUES (${name}, ${start}, ${end}) RETURNING id`;
     await insertItems(tx, id, inputs);
     // Items you said you already have ("Have it") start folded away on this list.
-    const have = fd.getAll("have").filter((v): v is string => typeof v === "string").slice(0, 500);
+    const have = fd.getAll("have").map((v) => cleanString(v, 200)).filter(Boolean).slice(0, 500);
     for (const name of have) await tx`UPDATE shopping_items SET have = 1 WHERE list_id = ${id} AND name = ${name}`;
     return id;
   });
@@ -235,12 +238,15 @@ export async function addRecipeToList(fd: FormData) {
     SELECT name, quantity, unit FROM recipe_ingredients WHERE recipe_id = ${recipeId} ORDER BY position`;
   const inputs = ingredients.map((i) => ({ ...i, factor, source: recipe.title }));
 
-  let listId = target;
-  if (!listId || !(await sql`SELECT 1 FROM shopping_lists WHERE id = ${listId}`).length) {
-    const [row] = await sql<{ id: number }[]>`INSERT INTO shopping_lists (name) VALUES (${`${recipe.title} shopping`}) RETURNING id`;
-    listId = row.id;
-  }
-  await mergeIntoList(listId, inputs);
+  const listId = await sql.begin(async (tx) => {
+    let id = target;
+    if (!id || !(await tx`SELECT 1 FROM shopping_lists WHERE id = ${id}`).length) {
+      const [row] = await tx<{ id: number }[]>`INSERT INTO shopping_lists (name) VALUES (${`${recipe.title} shopping`}) RETURNING id`;
+      id = row.id;
+    }
+    await mergeIntoList(tx, id, inputs);
+    return id;
+  });
   redirect(`/shopping/${listId}`);
 }
 
@@ -248,10 +254,8 @@ export async function addItemToList(fd: FormData) {
   const listId = int(fd, "list_id");
   const text = str(fd, "text", 200);
   if (!listId || !text) return;
-  await mergeIntoList(
-    listId,
-    parseIngredientBlock(text).map((p) => ({ name: p.name, quantity: p.quantity, unit: p.unit, sources: [] })),
-  );
+  const inputs = parseIngredientBlock(text).map((p) => ({ name: p.name, quantity: p.quantity, unit: p.unit, sources: [] }));
+  await sql.begin((tx) => mergeIntoList(tx, listId, inputs));
   refresh();
 }
 
@@ -260,11 +264,13 @@ export async function setItemChecked(fd: FormData) {
   const itemId = int(fd, "item_id");
   if (!listId || !itemId) return;
   const checked = str(fd, "checked") === "true";
-  await sql`UPDATE shopping_items SET checked = ${checked ? 1 : 0} WHERE id = ${itemId} AND list_id = ${listId}`;
-  // Buying a running-low staple restocks it.
-  if (checked) {
-    await sql`UPDATE staples SET low = 0 WHERE name = (SELECT name FROM shopping_items WHERE id = ${itemId} AND list_id = ${listId})`;
-  }
+  await sql.begin(async (tx) => {
+    await tx`UPDATE shopping_items SET checked = ${checked ? 1 : 0} WHERE id = ${itemId} AND list_id = ${listId}`;
+    // Buying a running-low staple restocks it.
+    if (checked) {
+      await tx`UPDATE staples SET low = 0 WHERE name = (SELECT name FROM shopping_items WHERE id = ${itemId} AND list_id = ${listId})`;
+    }
+  });
   refresh();
 }
 
@@ -356,7 +362,7 @@ export type PreviewChange =
   | { kind: "cover"; staple: string; cover: string };
 
 export async function alwaysHaveFromPreview(name: string): Promise<PreviewChange | null> {
-  const [staple] = parseStapleNames(name);
+  const [staple] = parseStapleNames(cleanString(name, 200));
   if (!staple) return null;
   const [before] = await sql<{ low: number }[]>`SELECT low FROM staples WHERE name = ${staple}`;
   await sql.begin((tx) => insertStaple(tx, staple));
@@ -364,10 +370,12 @@ export async function alwaysHaveFromPreview(name: string): Promise<PreviewChange
   return { kind: "staple", name: staple, created: !before, wasLow: before?.low === 1 };
 }
 
-export async function coverFromPreview(staple: string, cover: string): Promise<PreviewChange | null> {
-  const name = normalizeName(cover.slice(0, 60));
+export async function coverFromPreview(stapleName: string, cover: string): Promise<PreviewChange | null> {
+  const staple = cleanString(stapleName, 60);
+  const name = normalizeName(cleanString(cover, 60));
+  if (!staple || !name) return null;
   const [row] = await sql<{ id: number }[]>`SELECT id FROM staples WHERE name = ${staple}`;
-  if (!row || !name) return null;
+  if (!row) return null;
   const res = await sql`INSERT INTO staple_covers (staple_id, name) VALUES (${row.id}, ${name}) ON CONFLICT DO NOTHING`;
   refresh();
   // Nothing to undo if the pairing was already there.
@@ -376,11 +384,14 @@ export async function coverFromPreview(staple: string, cover: string): Promise<P
 
 export async function undoPreviewChange(change: PreviewChange) {
   if (change.kind === "staple") {
+    const name = cleanString(change.name, 60);
     // A brand-new staple is removed; an existing one goes back to how it was.
-    if (change.created) await sql`DELETE FROM staples WHERE name = ${change.name}`;
-    else await sql`UPDATE staples SET low = ${change.wasLow ? 1 : 0} WHERE name = ${change.name}`;
-  } else {
-    await sql`DELETE FROM staple_covers WHERE name = ${change.cover} AND staple_id = (SELECT id FROM staples WHERE name = ${change.staple})`;
+    if (change.created) await sql`DELETE FROM staples WHERE name = ${name}`;
+    else await sql`UPDATE staples SET low = ${change.wasLow ? 1 : 0} WHERE name = ${name}`;
+  } else if (change.kind === "cover") {
+    const staple = cleanString(change.staple, 60);
+    const cover = cleanString(change.cover, 60);
+    await sql`DELETE FROM staple_covers WHERE name = ${cover} AND staple_id = (SELECT id FROM staples WHERE name = ${staple})`;
   }
   refresh();
 }

@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import { isRowId } from "./constants";
+import { cleanText, isRowId, likePattern } from "./constants";
 import { sql } from "./db";
 import { todayISO } from "./dates";
 import { aggregateIngredients, AISLES, type AggregateInput, type Aisle } from "./ingredients";
@@ -66,15 +66,15 @@ export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeSu
   await connection();
   const where = [];
   if (filters.q) {
-    const q = `%${filters.q}%`;
+    const q = likePattern(filters.q);
     where.push(
       sql`(r.title ILIKE ${q} OR r.description ILIKE ${q} OR r.tags ILIKE ${q} OR r.cuisine ILIKE ${q}
         OR EXISTS (SELECT 1 FROM recipe_ingredients i WHERE i.recipe_id = r.id AND i.name ILIKE ${q}))`,
     );
   }
-  if (filters.cuisine) where.push(sql`LOWER(r.cuisine) = LOWER(${filters.cuisine})`);
-  if (filters.category) where.push(sql`r.category = ${filters.category}`);
-  if (filters.tag) where.push(sql`(',' || REPLACE(r.tags, ', ', ',') || ',') ILIKE ${`%,${filters.tag},%`}`);
+  if (filters.cuisine) where.push(sql`LOWER(r.cuisine) = LOWER(${cleanText(filters.cuisine)})`);
+  if (filters.category) where.push(sql`r.category = ${cleanText(filters.category)}`);
+  if (filters.tag) where.push(sql`(',' || REPLACE(r.tags, ', ', ',') || ',') ILIKE ${likePattern(`,${filters.tag},`)}`);
   if (filters.favorites) where.push(sql`r.favorite = 1`);
   const filter = where.reduce((acc, clause, i) => sql`${acc} ${i ? sql`AND` : sql`WHERE`} ${clause}`, sql``);
 
@@ -127,7 +127,7 @@ export interface RecipeOption {
 
 export async function listRecipeOptions(): Promise<RecipeOption[]> {
   await connection();
-  return [...(await sql<RecipeOption[]>`SELECT id, title, category, cuisine, servings FROM recipes ORDER BY favorite DESC, LOWER(title)`)];
+  return [...(await sql<RecipeOption[]>`SELECT id, title, category, cuisine, servings FROM recipes ORDER BY favorite DESC, LOWER(title) COLLATE "C", id`)];
 }
 
 // ---------- Meal plan ----------
@@ -157,7 +157,8 @@ export async function getPlan(start: string, end: string): Promise<PlannedMeal[]
   ];
 }
 
-async function plannedIngredientInputs(start: string, end: string): Promise<AggregateInput[]> {
+export async function plannedIngredientInputs(start: string, end: string): Promise<AggregateInput[]> {
+  await connection();
   const rows = await sql<
     {
       name: string;
@@ -173,7 +174,7 @@ async function plannedIngredientInputs(start: string, end: string): Promise<Aggr
     JOIN recipes r ON r.id = m.recipe_id
     JOIN recipe_ingredients i ON i.recipe_id = r.id
     WHERE m.date BETWEEN ${start} AND ${end}
-    ORDER BY m.id, i.position`;
+    ORDER BY m.date, m.id, i.position`;
   const planned: AggregateInput[] = rows.map((r) => ({
     name: r.name,
     quantity: r.quantity,
@@ -208,11 +209,6 @@ export async function getPlannedShopping(start: string, end: string) {
   const [meals] = await sql<{ total: number; with_recipe: number }[]>`
     SELECT COUNT(*)::int AS total, COUNT(recipe_id)::int AS with_recipe FROM meal_plan WHERE date BETWEEN ${start} AND ${end}`;
   return { items, meals, staples };
-}
-
-// Used by server actions (already inside a request), so no connection() needed.
-export async function plannedInputsForActions(start: string, end: string): Promise<AggregateInput[]> {
-  return plannedIngredientInputs(start, end);
 }
 
 // ---------- Shopping lists ----------
@@ -255,7 +251,7 @@ async function itemsFor(listId: number): Promise<ShoppingItem[]> {
       keep: number;
       have: number;
     })[]
-  >`SELECT id, name, quantity, unit, aisle, sources, checked, keep, have FROM shopping_items WHERE list_id = ${listId}`;
+  >`SELECT id, name, quantity, unit, aisle, sources, checked, keep, have FROM shopping_items WHERE list_id = ${listId} ORDER BY id`;
   return rows
     .map((r) => ({ ...r, sources: JSON.parse(r.sources) as string[], checked: r.checked === 1, keep: r.keep === 1, have: r.have === 1 }))
     .sort((a, b) => AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name));

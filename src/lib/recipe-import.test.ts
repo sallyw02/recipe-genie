@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { durationMinutes, extractRecipeFromHtml } from "./recipe-import";
+import { draftForStorage, durationMinutes, extractRecipeFromHtml } from "./recipe-import";
 
 const page = (json: unknown) =>
   `<html><head><script type="application/ld+json">${JSON.stringify(json)}</script></head></html>`;
@@ -64,5 +64,31 @@ describe("durationMinutes", () => {
     expect(durationMinutes("PT1H30M")).toBe(90);
     expect(durationMinutes("P0DT0H20M")).toBe(20);
     expect(durationMinutes("bogus")).toBeNull();
+  });
+});
+
+describe("draftForStorage", () => {
+  const { draft } = extractRecipeFromHtml(
+    page({
+      "@type": "Recipe",
+      name: "So\u0000up",
+      recipeYield: "3000000000",
+      prepTime: "PT10M",
+      recipeIngredient: ["1 cup bro\u0000th"],
+      recipeInstructions: ["Sti\u0000r"],
+    }),
+  );
+
+  it("blanks numbers Postgres can't store and keeps the rest", () => {
+    const stored = draftForStorage(draft);
+    expect(stored.servings).toBeNull();
+    expect(stored.prepMinutes).toBe(10);
+  });
+
+  it("removes NUL characters from every text field", () => {
+    const stored = draftForStorage(draft);
+    expect(stored.title).toBe("Soup");
+    expect(stored.ingredients).toEqual(["1 cup broth"]);
+    expect(stored.instructions).toEqual(["Stir"]);
   });
 });
