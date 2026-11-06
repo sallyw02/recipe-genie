@@ -1,5 +1,6 @@
-// Loads sample recipes and a two-week meal plan for trying the app out.
-// Usage: npm run seed   (refuses to run if recipes already exist; pass --force to add anyway)
+// Loads sample recipes and a two-week meal plan into one account, for trying the app out.
+// Usage: npm run seed -- you@example.com
+// Refuses to run if that account has recipes already; pass --force to add anyway.
 import postgres from "postgres";
 import { parseIngredientBlock } from "../src/lib/ingredients";
 import { addDays, startOfWeek, todayISO } from "../src/lib/dates";
@@ -7,6 +8,11 @@ import { addDays, startOfWeek, todayISO } from "../src/lib/dates";
 const url = process.env.DATABASE_URL;
 if (!url) {
   console.error("DATABASE_URL is not set. Copy .env.example to .env.local and fill it in.");
+  process.exit(1);
+}
+const email = process.argv.slice(2).find((arg) => !arg.startsWith("--"));
+if (!email) {
+  console.error("Say which account gets the samples: npm run seed -- you@example.com");
   process.exit(1);
 }
 const sql = postgres(url, { prepare: false, max: 1 });
@@ -73,9 +79,17 @@ const recipes = [
 ];
 
 async function main() {
-  const [{ n: existing }] = await sql<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM recipes`;
+  const [user] = await sql<{ id: string }[]>`SELECT id FROM auth.users WHERE email = ${email!.toLowerCase()}`;
+  if (!user) {
+    console.error(`No account for ${email}. Sign up in the app first.`);
+    await sql.end();
+    process.exit(1);
+  }
+  const userId = user.id;
+
+  const [{ n: existing }] = await sql<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM recipes WHERE user_id = ${userId}`;
   if (existing && !process.argv.includes("--force")) {
-    console.log(`Database already has ${existing} recipes; pass --force to add the samples anyway.`);
+    console.log(`That account already has ${existing} recipes; pass --force to add the samples anyway.`);
     await sql.end();
     process.exit(0);
   }
@@ -84,8 +98,8 @@ async function main() {
     const ids: Record<string, number> = {};
     for (const r of recipes) {
       const [{ id }] = await tx<{ id: number }[]>`
-        INSERT INTO recipes (title, cuisine, category, tags, servings, prep_minutes, cook_minutes, source_type, image_url, instructions)
-        VALUES (${r.title}, ${r.cuisine}, ${r.category}, ${r.tags}, ${r.servings}, ${r.prep}, ${r.cook}, ${r.source_type}, ${r.image}, ${r.steps})
+        INSERT INTO recipes (user_id, title, cuisine, category, tags, servings, prep_minutes, cook_minutes, source_type, image_url, instructions)
+        VALUES (${userId}, ${r.title}, ${r.cuisine}, ${r.category}, ${r.tags}, ${r.servings}, ${r.prep}, ${r.cook}, ${r.source_type}, ${r.image}, ${r.steps})
         RETURNING id`;
       ids[r.title] = id;
       for (const [i, p] of parseIngredientBlock(r.ingredients).entries()) {
@@ -117,14 +131,14 @@ async function main() {
       [6, "dinner", "Spicy Sesame Noodles", null, 4],
     ];
     const insertMeal = (date: string, slot: string, title: string | null, custom: string | null, servings: number | null) =>
-      tx`INSERT INTO meal_plan (date, slot, recipe_id, custom_title, servings)
-         VALUES (${date}, ${slot}, ${title ? ids[title] : null}, ${custom}, ${servings})`;
+      tx`INSERT INTO meal_plan (user_id, date, slot, recipe_id, custom_title, servings)
+         VALUES (${userId}, ${date}, ${slot}, ${title ? ids[title] : null}, ${custom}, ${servings})`;
     for (const [offset, slot, title, custom, servings] of plan) await insertMeal(addDays(thisWeek, offset), slot, title, custom, servings);
     for (const [offset, slot, title, custom, servings] of nextPlan) await insertMeal(addDays(thisWeek, 7 + offset), slot, title, custom, servings);
   });
 
   await sql.end();
-  console.log(`Added ${recipes.length} sample recipes and a two-week meal plan.`);
+  console.log(`Added ${recipes.length} sample recipes and a two-week meal plan to ${email}.`);
 }
 
 main();

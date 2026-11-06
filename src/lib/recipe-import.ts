@@ -213,23 +213,3 @@ export function draftForStorage(draft: RecipeDraft): RecipeDraft {
     tags: draft.tags.map(cleanText),
   };
 }
-
-export async function fetchRecipePage(url: string): Promise<string> {
-  const parsed = new URL(url);
-  if (!/^https?:$/.test(parsed.protocol)) throw new Error("Only http and https links are supported.");
-  const res = await fetch(parsed, {
-    headers: {
-      // Many recipe sites reject requests without a browser-like user agent.
-      "User-Agent":
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
-      Accept: "text/html,application/xhtml+xml",
-      "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8",
-    },
-    redirect: "follow",
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!res.ok) throw new Error(`The site responded with ${res.status}.`);
-  const type = res.headers.get("content-type") ?? "";
-  if (!type.includes("html")) throw new Error("That link isn't a web page (PDFs need to be entered manually for now).");
-  return res.text();
-}

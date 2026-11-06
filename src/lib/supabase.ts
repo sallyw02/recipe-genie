@@ -1,0 +1,20 @@
+import "server-only";
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+
+// Only used for accounts. Recipes and everything else go through the connection in db.ts.
+export async function supabaseServer() {
+  const store = await cookies();
+  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, {
+    cookies: {
+      getAll: () => store.getAll(),
+      setAll: (list) => {
+        try {
+          list.forEach(({ name, value, options }) => store.set(name, value, options));
+        } catch {
+          // Pages can't set cookies. proxy.ts refreshes the session before they render.
+        }
+      },
+    },
+  });
+}
