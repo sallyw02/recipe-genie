@@ -113,3 +113,52 @@ Result: Claude restyled the app with black, white and one accent color. In follo
 Changes and why: I first tried v0's GitHub import for design work. It did not give the look I wanted, so I dropped it and moved design back into Claude Code. That also keeps all my AI use in one place for grading. Naming a reference app and a three-color rule gave much better results than asking for something "less dull".
 
 Links: commits 9fb9016 and a1bcc7a
+
+## 6. Turning the review routine into a skill
+Date: 2026-11-05
+Stage: review
+Tool: Claude Code (review-loop skill, written in this session)
+
+Prompt:
+> In the future, after you run code review and have identified follow ups, proceed with fixing the items and iterating on the review until the checks suffice. Call this skill review-loop, which consists of running code review multiple rounds until all checks are satisfied and only gets back to me with any decisions needed to run by me or manual tests needed with explicit features to test for listed out. The test should be the smallest possible that tests for all actual new changes.
+
+Earlier version:
+> commit and open PR, from now on, look for the corresponding issue to the PR (for this it would be feat: postgres/move database), confirm with me if not sure to associate it. If no issue with the code review, merge it, if it is a major feature change, prompt me to test it out manually before merging
+
+Result: Claude wrote the skill and ran it on PR #10 for three rounds until both reviewers had no findings. Round two caught a bug from Claude's own round one fix, but the cycle was slow.
+
+Changes and why: Before this, each PR depended on one long instruction and a stop at the first review finding. Naming the routine as a skill made it reusable, and limiting what comes back to me to decisions and a smallest manual test kept my attention on the parts only I can do.
+
+Links: PR #10, ~/.claude/skills/review-loop/SKILL.md
+
+## 7. Sizing the PR cycle to the change
+Date: 2026-11-05
+Stage: review
+Tool: Claude Code (pr-helper and review-loop skills, written in this session)
+
+Prompt:
+> For tackling PRs, I want to first create a new subagent called PR-helper that tackles the whole cycle of digesting a PR, understanding my requirements, implementing changes, doing code review. Specific steps include
+>
+> 1. Understand what I am asking for - I will either point you to an issue or a change I want to implement with some context. If not enough information is given or if there is any ambiguity, ask me any clarification questions
+> 2. Deliberating implementation - If it is a lengthy feature, use the grilling skill, and if we are debating different tradeoffs, use the tradeoffs skill
+> 3. Implement changes - implement the smallest code changes to fulfill my task, do NOT touch unnecessary files and make changes I did not ask
+> 4. Code review - use review-loop skill. But first, I want to tweak a few things to existing setup because the cycle now is too lengthy and does not make sense for PRs of different types
+>    1. Going forward, code review should match the size and risk of each PR:
+>       * Docs or small fixes: run tests, lint and type check, with no reviewers.
+>       * Normal features: one reviewer covers Standards and Spec together, followed by a quick check of the fixes.
+>       * Risky changes (database, login, private data): two separate reviewers, for at most two rounds.
+> Three rules apply to all of them:
+>       * Fix only real problems: that means bugs, security issues and broken rules. Style concerns are ignored, and rare edge cases get one line in the PR description.
+>       * Re-check only the fixes: later rounds look at what changed, not the whole PR.
+>       * Test only what's needed: custom testing is only for risky changes, and major features still get your short manual test.
+> `CODING_STANDARDS.md` stays as the reviewer's checklist, but gets trimmed to rules a reviewer can't work out alone.
+> 5. New bugs documentation - during the code implementation/reviewing process, if you find any new bugs, such as the other slow saves and lost "have it" state, can you create new issues for the ones that matter
+
+Follow-up:
+> does not have to be a subagent, can live as a skill or whatever structure you see fit
+
+Result: Claude checked the docs and found that a subagent cannot ask me questions directly. After my follow-up it built pr-helper as a skill instead, resized review-loop into three review sizes, and trimmed the coding standards.
+
+Changes and why: I noticed the review cycle was too long for small PRs, so I changed the process rather than asking for one faster run. Setting review depth by risk and limiting fixes to real problems made my instructions fit different PR types. Leaving the structure open also let Claude choose a form that could do what I asked.
+
+Links: PR #10, PR #11, ~/.claude/skills/pr-helper/SKILL.md, ~/.claude/skills/review-loop/SKILL.md, CODING_STANDARDS.md
