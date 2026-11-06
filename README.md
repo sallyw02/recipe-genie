@@ -1,19 +1,22 @@
 # Recipe Genie
 
-Recipe Genie is a personal web app for one home cook. Save recipes in one place, plan meals on a weekly calendar, and turn a week of meals into one shopping list grouped by aisle, with the staples you always keep at home folded out of the way.
+Recipe Genie is a personal web app for home cooks, where each person has a private account. Save recipes in one place, plan meals on a weekly calendar, and turn a week of meals into one shopping list grouped by aisle, with the staples you always keep at home folded out of the way.
 
 ## Status
 
-Alpha. Recipes, the meal planner, shopping lists and staples work locally. Hosting is not decided yet, so the app and its database run on one machine.
+Alpha. The app runs on Vercel, with Supabase for the database and logins. Password reset emails do not reach people yet because no email service is connected. See [docs/deploy.md](docs/deploy.md).
 
 ## Running it
 
+Copy `.env.example` to `.env.local` and fill in your Supabase values, then run:
+
 ```bash
 npm install
+npm run migrate
 npm run dev
 ```
 
-Open http://localhost:3000. The database is a SQLite file at `data/recipe-genie.db`, created on first start. To load sample recipes and a two-week plan, run `npm run seed` while the app has been started at least once.
+Open http://localhost:3000 and sign up. To load sample recipes and a two-week plan into your account, run `npm run seed -- you@example.com`.
 
 ## What's here
 
