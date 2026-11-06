@@ -15,7 +15,7 @@ export async function proxy(request: NextRequest) {
         response = NextResponse.next({ request });
         list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         // Stops a shared cache from serving one person's session to someone else.
-        cacheHeaders = headers;
+        cacheHeaders = { ...cacheHeaders, ...headers };
       },
     },
   });

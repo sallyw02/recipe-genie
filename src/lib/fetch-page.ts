@@ -17,10 +17,10 @@ for (const [network, prefix] of [
 ] as const) {
   blockedV4.addSubnet(network, prefix, "ipv4");
 }
-// Public IPv6 addresses all sit in 2000::/3, so everything else is blocked. The two tunnel
-// ranges and the documentation range inside it can wrap a private address.
+// Public IPv6 addresses all sit in 2000::/3, so everything else is blocked. Inside it, the
+// tunnel ranges can wrap a private address, and the others are reserved rather than public.
 for (const [network, prefix] of [
-  ["::", 3], ["4000::", 2], ["8000::", 1], ["2001::", 32], ["2001:db8::", 32], ["2002::", 16],
+  ["::", 3], ["4000::", 2], ["8000::", 1], ["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20],
 ] as const) {
   blockedV6.addSubnet(network, prefix, "ipv6");
 }
