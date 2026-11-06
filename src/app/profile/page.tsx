@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { addStaples, removeStaple, removeStapleCover, setStapleLow } from "@/lib/actions";
-import { getStaples } from "@/lib/data";
+import { addStaples, logOut, removeStaple, removeStapleCover, setStapleLow } from "@/lib/actions";
+import { getAccountEmail, getStaples } from "@/lib/data";
 import { AISLES, classifyAisle } from "@/lib/ingredients";
 import { SUGGESTED_STAPLES } from "@/lib/staples";
 
@@ -17,7 +17,22 @@ export default function ProfilePage() {
       <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
         <Staples />
       </Suspense>
+      <Suspense>
+        <Account />
+      </Suspense>
     </div>
+  );
+}
+
+async function Account() {
+  const email = await getAccountEmail();
+  return (
+    <section className="card flex items-center justify-between gap-3 p-4">
+      <p className="min-w-0 truncate text-sm text-muted">Logged in as <span className="font-medium text-ink">{email}</span></p>
+      <form action={logOut}>
+        <button className="btn shrink-0">Log out</button>
+      </form>
+    </section>
   );
 }
 
