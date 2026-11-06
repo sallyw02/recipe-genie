@@ -1,12 +1,13 @@
 import "server-only";
 import { connection } from "next/server";
-import { db } from "./db";
+import { isRowId } from "./constants";
+import { sql } from "./db";
 import { todayISO } from "./dates";
 import { aggregateIngredients, AISLES, type AggregateInput, type Aisle } from "./ingredients";
 import type { Staple } from "./staples";
 
-// better-sqlite3 is synchronous, so without connection() these reads would run once
-// at build time and be baked into the prerendered page.
+// Without connection() these reads would run once at build time and be baked into the
+// prerendered page.
 
 export interface Recipe {
   id: number;
@@ -24,8 +25,8 @@ export interface Recipe {
   instructions: string;
   notes: string;
   favorite: number;
-  created_at: string;
-  updated_at: string;
+  created_at: Date;
+  updated_at: Date;
 }
 
 export interface RecipeIngredient {
@@ -63,54 +64,44 @@ export function splitTags(tags: string): string[] {
 
 export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeSummary[]> {
   await connection();
-  const where: string[] = [];
-  const params: Record<string, string> = {};
+  const where = [];
   if (filters.q) {
+    const q = `%${filters.q}%`;
     where.push(
-      `(r.title LIKE @q OR r.description LIKE @q OR r.tags LIKE @q OR r.cuisine LIKE @q
-        OR EXISTS (SELECT 1 FROM recipe_ingredients i WHERE i.recipe_id = r.id AND i.name LIKE @q))`,
+      sql`(r.title ILIKE ${q} OR r.description ILIKE ${q} OR r.tags ILIKE ${q} OR r.cuisine ILIKE ${q}
+        OR EXISTS (SELECT 1 FROM recipe_ingredients i WHERE i.recipe_id = r.id AND i.name ILIKE ${q}))`,
     );
-    params.q = `%${filters.q}%`;
   }
-  if (filters.cuisine) {
-    where.push("r.cuisine = @cuisine COLLATE NOCASE");
-    params.cuisine = filters.cuisine;
-  }
-  if (filters.category) {
-    where.push("r.category = @category");
-    params.category = filters.category;
-  }
-  if (filters.tag) {
-    where.push("(',' || REPLACE(r.tags, ', ', ',') || ',') LIKE @tag");
-    params.tag = `%,${filters.tag},%`;
-  }
-  if (filters.favorites) where.push("r.favorite = 1");
+  if (filters.cuisine) where.push(sql`LOWER(r.cuisine) = LOWER(${filters.cuisine})`);
+  if (filters.category) where.push(sql`r.category = ${filters.category}`);
+  if (filters.tag) where.push(sql`(',' || REPLACE(r.tags, ', ', ',') || ',') ILIKE ${`%,${filters.tag},%`}`);
+  if (filters.favorites) where.push(sql`r.favorite = 1`);
+  const filter = where.reduce((acc, clause, i) => sql`${acc} ${i ? sql`AND` : sql`WHERE`} ${clause}`, sql``);
 
-  return db
-    .prepare(
-      `SELECT r.id, r.title, r.image_url, r.cuisine, r.category, r.tags, r.servings, r.source_type,
-              r.favorite, r.prep_minutes, r.cook_minutes,
-              (SELECT COUNT(*) FROM recipe_ingredients i WHERE i.recipe_id = r.id) AS ingredient_count
-       FROM recipes r
-       ${where.length ? "WHERE " + where.join(" AND ") : ""}
-       ORDER BY r.favorite DESC, r.updated_at DESC`,
-    )
-    .all(params) as RecipeSummary[];
+  return [
+    ...(await sql<RecipeSummary[]>`
+      SELECT r.id, r.title, r.image_url, r.cuisine, r.category, r.tags, r.servings, r.source_type,
+             r.favorite, r.prep_minutes, r.cook_minutes,
+             (SELECT COUNT(*)::int FROM recipe_ingredients i WHERE i.recipe_id = r.id) AS ingredient_count
+      FROM recipes r
+      ${filter}
+      ORDER BY r.favorite DESC, r.updated_at DESC, r.id`),
+  ];
 }
 
 export async function getRecipe(id: number): Promise<(Recipe & { ingredients: RecipeIngredient[] }) | null> {
   await connection();
-  const recipe = db.prepare("SELECT * FROM recipes WHERE id = ?").get(id) as Recipe | undefined;
+  if (!isRowId(id)) return null;
+  const [recipe] = await sql<Recipe[]>`SELECT * FROM recipes WHERE id = ${id}`;
   if (!recipe) return null;
-  const ingredients = db
-    .prepare("SELECT id, position, raw, quantity, unit, name, note FROM recipe_ingredients WHERE recipe_id = ? ORDER BY position")
-    .all(id) as RecipeIngredient[];
-  return { ...recipe, ingredients };
+  const ingredients = await sql<RecipeIngredient[]>`
+    SELECT id, position, raw, quantity, unit, name, note FROM recipe_ingredients WHERE recipe_id = ${id} ORDER BY position`;
+  return { ...recipe, ingredients: [...ingredients] };
 }
 
 export async function listFacets(): Promise<{ cuisines: string[]; tags: string[]; categories: string[] }> {
   await connection();
-  const rows = db.prepare("SELECT cuisine, category, tags FROM recipes").all() as Pick<Recipe, "cuisine" | "category" | "tags">[];
+  const rows = await sql<Pick<Recipe, "cuisine" | "category" | "tags">[]>`SELECT cuisine, category, tags FROM recipes ORDER BY id`;
   const cuisines = new Map<string, string>();
   const tags = new Set<string>();
   const categories = new Set<string>();
@@ -136,9 +127,7 @@ export interface RecipeOption {
 
 export async function listRecipeOptions(): Promise<RecipeOption[]> {
   await connection();
-  return db
-    .prepare("SELECT id, title, category, cuisine, servings FROM recipes ORDER BY favorite DESC, title COLLATE NOCASE")
-    .all() as RecipeOption[];
+  return [...(await sql<RecipeOption[]>`SELECT id, title, category, cuisine, servings FROM recipes ORDER BY favorite DESC, LOWER(title)`)];
 }
 
 // ---------- Meal plan ----------
@@ -157,35 +146,34 @@ export interface PlannedMeal {
 
 export async function getPlan(start: string, end: string): Promise<PlannedMeal[]> {
   await connection();
-  return db
-    .prepare(
-      `SELECT m.id, m.date, m.slot, m.recipe_id, m.custom_title, m.servings,
-              COALESCE(r.title, m.custom_title, 'Untitled') AS title,
-              r.image_url, r.servings AS recipe_servings
-       FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
-       WHERE m.date BETWEEN ? AND ?
-       ORDER BY m.date, m.id`,
-    )
-    .all(start, end) as PlannedMeal[];
+  return [
+    ...(await sql<PlannedMeal[]>`
+      SELECT m.id, m.date, m.slot, m.recipe_id, m.custom_title, m.servings,
+             COALESCE(r.title, m.custom_title, 'Untitled') AS title,
+             r.image_url, r.servings AS recipe_servings
+      FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
+      WHERE m.date BETWEEN ${start} AND ${end}
+      ORDER BY m.date, m.id`),
+  ];
 }
 
-function plannedIngredientInputs(start: string, end: string): AggregateInput[] {
-  const rows = db
-    .prepare(
-      `SELECT i.name, i.quantity, i.unit, r.title, r.servings AS recipe_servings, m.servings
-       FROM meal_plan m
-       JOIN recipes r ON r.id = m.recipe_id
-       JOIN recipe_ingredients i ON i.recipe_id = r.id
-       WHERE m.date BETWEEN ? AND ?`,
-    )
-    .all(start, end) as {
-    name: string;
-    quantity: number | null;
-    unit: string | null;
-    title: string;
-    recipe_servings: number | null;
-    servings: number | null;
-  }[];
+async function plannedIngredientInputs(start: string, end: string): Promise<AggregateInput[]> {
+  const rows = await sql<
+    {
+      name: string;
+      quantity: number | null;
+      unit: string | null;
+      title: string;
+      recipe_servings: number | null;
+      servings: number | null;
+    }[]
+  >`
+    SELECT i.name, i.quantity, i.unit, r.title, r.servings AS recipe_servings, m.servings
+    FROM meal_plan m
+    JOIN recipes r ON r.id = m.recipe_id
+    JOIN recipe_ingredients i ON i.recipe_id = r.id
+    WHERE m.date BETWEEN ${start} AND ${end}
+    ORDER BY m.id, i.position`;
   const planned: AggregateInput[] = rows.map((r) => ({
     name: r.name,
     quantity: r.quantity,
@@ -194,13 +182,13 @@ function plannedIngredientInputs(start: string, end: string): AggregateInput[] {
     factor: r.servings && r.recipe_servings ? r.servings / r.recipe_servings : 1,
   }));
   // Staples marked as running low go on every new list.
-  const low = db.prepare("SELECT name FROM staples WHERE low = 1").all() as { name: string }[];
+  const low = await sql<{ name: string }[]>`SELECT name FROM staples WHERE low = 1 ORDER BY id`;
   return [...planned, ...low.map((s) => ({ name: s.name, quantity: null, unit: null, source: "running low" }))];
 }
 
-function readStaples(): Staple[] {
-  const rows = db.prepare("SELECT id, name, low FROM staples ORDER BY name").all() as { id: number; name: string; low: number }[];
-  const covers = db.prepare("SELECT staple_id, name FROM staple_covers ORDER BY name").all() as { staple_id: number; name: string }[];
+async function readStaples(): Promise<Staple[]> {
+  const rows = await sql<{ id: number; name: string; low: number }[]>`SELECT id, name, low FROM staples ORDER BY name COLLATE "C"`;
+  const covers = await sql<{ staple_id: number; name: string }[]>`SELECT staple_id, name FROM staple_covers ORDER BY name COLLATE "C"`;
   return rows.map((r) => ({
     ...r,
     low: r.low === 1,
@@ -210,23 +198,20 @@ function readStaples(): Staple[] {
 
 export async function getStaples(): Promise<Staple[]> {
   await connection();
-  return readStaples();
+  return await readStaples();
 }
 
 export async function getPlannedShopping(start: string, end: string) {
   await connection();
-  const items = aggregateIngredients(plannedIngredientInputs(start, end));
-  const staples = readStaples();
-  const meals = db
-    .prepare(
-      `SELECT COUNT(*) AS total, COUNT(recipe_id) AS with_recipe FROM meal_plan WHERE date BETWEEN ? AND ?`,
-    )
-    .get(start, end) as { total: number; with_recipe: number };
+  const items = aggregateIngredients(await plannedIngredientInputs(start, end));
+  const staples = await readStaples();
+  const [meals] = await sql<{ total: number; with_recipe: number }[]>`
+    SELECT COUNT(*)::int AS total, COUNT(recipe_id)::int AS with_recipe FROM meal_plan WHERE date BETWEEN ${start} AND ${end}`;
   return { items, meals, staples };
 }
 
 // Used by server actions (already inside a request), so no connection() needed.
-export function plannedInputsForActions(start: string, end: string): AggregateInput[] {
+export async function plannedInputsForActions(start: string, end: string): Promise<AggregateInput[]> {
   return plannedIngredientInputs(start, end);
 }
 
@@ -237,7 +222,7 @@ export interface ShoppingList {
   name: string;
   start_date: string | null;
   end_date: string | null;
-  created_at: string;
+  created_at: Date;
 }
 
 export interface ShoppingItem {
@@ -254,24 +239,23 @@ export interface ShoppingItem {
 
 export async function listShoppingLists(): Promise<(ShoppingList & { item_count: number; checked_count: number })[]> {
   await connection();
-  return db
-    .prepare(
-      `SELECT l.*, COUNT(i.id) AS item_count, COALESCE(SUM(i.checked), 0) AS checked_count
-       FROM shopping_lists l LEFT JOIN shopping_items i ON i.list_id = l.id
-       GROUP BY l.id ORDER BY l.created_at DESC, l.id DESC`,
-    )
-    .all() as (ShoppingList & { item_count: number; checked_count: number })[];
+  return [
+    ...(await sql<(ShoppingList & { item_count: number; checked_count: number })[]>`
+      SELECT l.*, COUNT(i.id)::int AS item_count, COALESCE(SUM(i.checked), 0)::int AS checked_count
+      FROM shopping_lists l LEFT JOIN shopping_items i ON i.list_id = l.id
+      GROUP BY l.id ORDER BY l.created_at DESC, l.id DESC`),
+  ];
 }
 
-function itemsFor(listId: number): ShoppingItem[] {
-  const rows = db
-    .prepare("SELECT id, name, quantity, unit, aisle, sources, checked, keep, have FROM shopping_items WHERE list_id = ?")
-    .all(listId) as (Omit<ShoppingItem, "sources" | "checked" | "keep" | "have"> & {
-    sources: string;
-    checked: number;
-    keep: number;
-    have: number;
-  })[];
+async function itemsFor(listId: number): Promise<ShoppingItem[]> {
+  const rows = await sql<
+    (Omit<ShoppingItem, "sources" | "checked" | "keep" | "have"> & {
+      sources: string;
+      checked: number;
+      keep: number;
+      have: number;
+    })[]
+  >`SELECT id, name, quantity, unit, aisle, sources, checked, keep, have FROM shopping_items WHERE list_id = ${listId}`;
   return rows
     .map((r) => ({ ...r, sources: JSON.parse(r.sources) as string[], checked: r.checked === 1, keep: r.keep === 1, have: r.have === 1 }))
     .sort((a, b) => AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name));
@@ -279,17 +263,15 @@ function itemsFor(listId: number): ShoppingItem[] {
 
 export async function getShoppingList(id: number) {
   await connection();
-  const list = db.prepare("SELECT * FROM shopping_lists WHERE id = ?").get(id) as ShoppingList | undefined;
-  return list ? { ...list, items: itemsFor(list.id), staples: readStaples() } : null;
+  if (!isRowId(id)) return null;
+  const [list] = await sql<ShoppingList[]>`SELECT * FROM shopping_lists WHERE id = ${id}`;
+  return list ? { ...list, items: await itemsFor(list.id), staples: await readStaples() } : null;
 }
 
 export async function getDashboard(today: string, weekEnd: string) {
   await connection();
-  const counts = db
-    .prepare(
-      `SELECT (SELECT COUNT(*) FROM recipes) AS recipes,
-              (SELECT COUNT(*) FROM shopping_lists) AS lists`,
-    )
-    .get() as { recipes: number; lists: number };
+  const [counts] = await sql<{ recipes: number; lists: number }[]>`
+    SELECT (SELECT COUNT(*)::int FROM recipes) AS recipes,
+           (SELECT COUNT(*)::int FROM shopping_lists) AS lists`;
   return { counts, upcoming: await getPlan(today, weekEnd) };
 }

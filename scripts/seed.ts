@@ -1,24 +1,15 @@
 // Loads sample recipes and a two-week meal plan for trying the app out.
 // Usage: npm run seed   (refuses to run if recipes already exist; pass --force to add anyway)
-import Database from "better-sqlite3";
-import path from "node:path";
-import fs from "node:fs";
+import postgres from "postgres";
 import { parseIngredientBlock } from "../src/lib/ingredients";
 import { addDays, startOfWeek, todayISO } from "../src/lib/dates";
 
-const file = process.env.RECIPE_GENIE_DB ?? path.join(process.cwd(), "data", "recipe-genie.db");
-if (!fs.existsSync(file)) {
-  console.error("Start the app once (npm run dev) so the database is created, then run this again.");
+const url = process.env.DATABASE_URL;
+if (!url) {
+  console.error("DATABASE_URL is not set. Copy .env.example to .env.local and fill it in.");
   process.exit(1);
 }
-const db = new Database(file);
-db.pragma("foreign_keys = ON");
-const existing = (db.prepare("SELECT COUNT(*) AS n FROM recipes").get() as { n: number }).n;
-if (existing && !process.argv.includes("--force")) {
-  console.log(`Database already has ${existing} recipes; pass --force to add the samples anyway.`);
-  process.exit(0);
-}
-
+const sql = postgres(url, { prepare: false, max: 1 });
 const TOMATO_EGG_INGREDIENTS = "2 tomatoes\n4 eggs\n1 green onion\n1 tsp sugar\nSalt to taste\n2 tbsp vegetable oil";
 const TOMATO_EGG_STEPS =
   "Beat the eggs and scramble until just set, then set aside.\nCut the tomatoes into wedges and stir-fry until soft. Add the sugar and salt.\nReturn the eggs to the pan and top with sliced green onion.";
@@ -81,51 +72,59 @@ const recipes = [
   },
 ];
 
-const insertRecipe = db.prepare(
-  `INSERT INTO recipes (title, cuisine, category, tags, servings, prep_minutes, cook_minutes, source_type, image_url, instructions)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-);
-const insertIng = db.prepare(
-  "INSERT INTO recipe_ingredients (recipe_id, position, raw, quantity, unit, name, note) VALUES (?, ?, ?, ?, ?, ?, ?)",
-);
-const insertMeal = db.prepare("INSERT INTO meal_plan (date, slot, recipe_id, custom_title, servings) VALUES (?, ?, ?, ?, ?)");
-
-db.transaction(() => {
-  const ids: Record<string, number> = {};
-  for (const r of recipes) {
-    const id = Number(
-      insertRecipe.run(r.title, r.cuisine, r.category, r.tags, r.servings, r.prep, r.cook, r.source_type, r.image, r.steps).lastInsertRowid,
-    );
-    ids[r.title] = id;
-    parseIngredientBlock(r.ingredients).forEach((p, i) => insertIng.run(id, i, p.raw, p.quantity, p.unit, p.name, p.note));
+async function main() {
+  const [{ n: existing }] = await sql<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM recipes`;
+  if (existing && !process.argv.includes("--force")) {
+    console.log(`Database already has ${existing} recipes; pass --force to add the samples anyway.`);
+    await sql.end();
+    process.exit(0);
   }
-  db.prepare("UPDATE recipes SET favorite = 1 WHERE id IN (?, ?)").run(ids["Garlic Butter Salmon"], ids["Banana Bread"]);
 
-  const thisWeek = startOfWeek(todayISO());
-  const plan: [number, string, string | null, string | null, number | null][] = [
-    [0, "dinner", "Garlic Butter Salmon", null, 2],
-    [1, "dinner", "Tomato & Egg Stir-fry", null, 2],
-    [2, "dinner", "Spicy Sesame Noodles", null, 2],
-    [3, "dinner", null, "Dinner out", null],
-    [5, "snack", "Banana Bread", null, 10],
-  ];
-  const nextPlan: typeof plan = [
-    [0, "breakfast", "Overnight Oats", null, 2],
-    [1, "breakfast", "Overnight Oats", null, 2],
-    [2, "breakfast", "Overnight Oats", null, 2],
-    [0, "dinner", "Chicken Tikka Masala", null, 4],
-    [1, "lunch", "Chicken Tikka Masala", null, 2],
-    [1, "dinner", "Greek Salad", null, 2],
-    [2, "dinner", "Garlic Butter Salmon", null, 2],
-    [3, "dinner", "Tomato & Egg Stir-fry", null, 2],
-    [4, "dinner", null, "Friday takeout", null],
-    [5, "snack", "Brown Butter Chocolate Chip Cookies", null, 24],
-    [6, "dinner", "Spicy Sesame Noodles", null, 4],
-  ];
-  for (const [offset, slot, title, custom, servings] of plan)
-    insertMeal.run(addDays(thisWeek, offset), slot, title ? ids[title] : null, custom, servings);
-  for (const [offset, slot, title, custom, servings] of nextPlan)
-    insertMeal.run(addDays(thisWeek, 7 + offset), slot, title ? ids[title] : null, custom, servings);
-})();
+  await sql.begin(async (tx) => {
+    const ids: Record<string, number> = {};
+    for (const r of recipes) {
+      const [{ id }] = await tx<{ id: number }[]>`
+        INSERT INTO recipes (title, cuisine, category, tags, servings, prep_minutes, cook_minutes, source_type, image_url, instructions)
+        VALUES (${r.title}, ${r.cuisine}, ${r.category}, ${r.tags}, ${r.servings}, ${r.prep}, ${r.cook}, ${r.source_type}, ${r.image}, ${r.steps})
+        RETURNING id`;
+      ids[r.title] = id;
+      for (const [i, p] of parseIngredientBlock(r.ingredients).entries()) {
+        await tx`INSERT INTO recipe_ingredients (recipe_id, position, raw, quantity, unit, name, note)
+                 VALUES (${id}, ${i}, ${p.raw}, ${p.quantity}, ${p.unit}, ${p.name}, ${p.note})`;
+      }
+    }
+    await tx`UPDATE recipes SET favorite = 1 WHERE id IN (${ids["Garlic Butter Salmon"]}, ${ids["Banana Bread"]})`;
 
-console.log(`Added ${recipes.length} sample recipes and a two-week meal plan.`);
+    const thisWeek = startOfWeek(todayISO());
+    const plan: [number, string, string | null, string | null, number | null][] = [
+      [0, "dinner", "Garlic Butter Salmon", null, 2],
+      [1, "dinner", "Tomato & Egg Stir-fry", null, 2],
+      [2, "dinner", "Spicy Sesame Noodles", null, 2],
+      [3, "dinner", null, "Dinner out", null],
+      [5, "snack", "Banana Bread", null, 10],
+    ];
+    const nextPlan: typeof plan = [
+      [0, "breakfast", "Overnight Oats", null, 2],
+      [1, "breakfast", "Overnight Oats", null, 2],
+      [2, "breakfast", "Overnight Oats", null, 2],
+      [0, "dinner", "Chicken Tikka Masala", null, 4],
+      [1, "lunch", "Chicken Tikka Masala", null, 2],
+      [1, "dinner", "Greek Salad", null, 2],
+      [2, "dinner", "Garlic Butter Salmon", null, 2],
+      [3, "dinner", "Tomato & Egg Stir-fry", null, 2],
+      [4, "dinner", null, "Friday takeout", null],
+      [5, "snack", "Brown Butter Chocolate Chip Cookies", null, 24],
+      [6, "dinner", "Spicy Sesame Noodles", null, 4],
+    ];
+    const insertMeal = (date: string, slot: string, title: string | null, custom: string | null, servings: number | null) =>
+      tx`INSERT INTO meal_plan (date, slot, recipe_id, custom_title, servings)
+         VALUES (${date}, ${slot}, ${title ? ids[title] : null}, ${custom}, ${servings})`;
+    for (const [offset, slot, title, custom, servings] of plan) await insertMeal(addDays(thisWeek, offset), slot, title, custom, servings);
+    for (const [offset, slot, title, custom, servings] of nextPlan) await insertMeal(addDays(thisWeek, 7 + offset), slot, title, custom, servings);
+  });
+
+  await sql.end();
+  console.log(`Added ${recipes.length} sample recipes and a two-week meal plan.`);
+}
+
+main();

@@ -57,3 +57,8 @@ export const COMMON_CUISINES = [
   "American", "Chinese", "French", "Greek", "Indian", "Italian", "Japanese", "Korean",
   "Mediterranean", "Mexican", "Middle Eastern", "Spanish", "Thai", "Vietnamese",
 ];
+
+// IDs come from URLs and forms, and Postgres raises an error on anything outside its INTEGER range.
+export function isRowId(n: number): boolean {
+  return Number.isInteger(n) && n > 0 && n <= 2147483647;
+}
