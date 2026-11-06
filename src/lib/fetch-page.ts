@@ -7,26 +7,28 @@ import { BlockList, isIP } from "node:net";
 const MAX_REDIRECTS = 5;
 export const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 
-const blocked = new BlockList();
+// Two lists, because one BlockList also matches IPv4 addresses against its IPv6 rules.
+const blockedV4 = new BlockList();
+const blockedV6 = new BlockList();
 for (const [network, prefix] of [
   ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
   ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24],
   ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
 ] as const) {
-  blocked.addSubnet(network, prefix, "ipv4");
+  blockedV4.addSubnet(network, prefix, "ipv4");
 }
 // Public IPv6 addresses all sit in 2000::/3, so everything else is blocked. The two tunnel
 // ranges and the documentation range inside it can wrap a private address.
 for (const [network, prefix] of [
   ["::", 3], ["4000::", 2], ["8000::", 1], ["2001::", 32], ["2001:db8::", 32], ["2002::", 16],
 ] as const) {
-  blocked.addSubnet(network, prefix, "ipv6");
+  blockedV6.addSubnet(network, prefix, "ipv6");
 }
 
 export function isBlockedAddress(address: string): boolean {
   const family = isIP(address);
   if (!family) return true;
-  return blocked.check(address, family === 4 ? "ipv4" : "ipv6");
+  return family === 4 ? blockedV4.check(address, "ipv4") : blockedV6.check(address, "ipv6");
 }
 
 type Lookup = (hostname: string) => Promise<{ address: string }[]>;
