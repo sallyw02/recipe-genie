@@ -146,12 +146,36 @@ function metaContent(html: string, prop: string): string {
   return m ? decodeEntities(m[1] ?? m[2] ?? "").trim() : "";
 }
 
+// Some sites put raw line breaks inside JSON strings, which JSON.parse rejects.
+// Retry once with the control characters inside strings escaped.
+function parseJsonLd(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    let out = "";
+    let inString = false;
+    for (let i = 0; i < raw.length; i++) {
+      const c = raw[i];
+      if (inString && c === "\\") {
+        out += c + (raw[i + 1] ?? "");
+        i++;
+      } else if (inString && c < " ") {
+        out += c === "\n" ? "\\n" : c === "\r" ? "\\r" : c === "\t" ? "\\t" : " ";
+      } else {
+        if (c === '"') inString = !inString;
+        out += c;
+      }
+    }
+    return JSON.parse(out);
+  }
+}
+
 export function extractRecipeFromHtml(html: string): ExtractResult {
   const scripts = [...html.matchAll(/<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
   for (const [, body] of scripts) {
     let json: unknown;
     try {
-      json = JSON.parse(body.trim().replace(/^<!\[CDATA\[|\]\]>$/g, ""));
+      json = parseJsonLd(body.trim().replace(/^<!\[CDATA\[|\]\]>$/g, ""));
     } catch {
       continue;
     }

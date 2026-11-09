@@ -162,3 +162,20 @@ Result: Claude checked the docs and found that a subagent cannot ask me question
 Changes and why: I noticed the review cycle was too long for small PRs, so I changed the process rather than asking for one faster run. Setting review depth by risk and limiting fixes to real problems made my instructions fit different PR types. Leaving the structure open also let Claude choose a form that could do what I asked.
 
 Links: PR #10, PR #11, ~/.claude/skills/pr-helper/SKILL.md, ~/.claude/skills/review-loop/SKILL.md, CODING_STANDARDS.md
+
+## 8. Testing a proposed fix on real pages before building it
+Date: 2026-11-09
+Stage: testing
+Tool: Claude Code (pr-helper, review-loop)
+
+Prompt:
+> can you first test the proposed fix on a larger sample of websites barring sites like Allrecipes that block readers outright?
+
+Earlier version:
+> when testing it on the backend with this proposed solution, are you able to get the recipe?
+
+Result: Claude ran the old and fixed parsers on 36 pages from 12 recipe sites without touching the app. The fix read all 36, up from 33, and changed nothing on pages that already worked. The same run showed that category guessing was often wrong, which became its own issue.
+
+Changes and why: Before, I approved a proposed fix and then tested the finished PR. This time I asked for the fix to be proven on one real page and then on a wider sample before any code went in. That confirmed the fix was safe, found a second bug early, and let me ask for minimal testing on the PR itself.
+
+Links: PR #35, issue #34, issue #37
