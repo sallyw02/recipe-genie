@@ -54,6 +54,17 @@ describe("extractRecipeFromHtml", () => {
     expect(draft.instructions).toEqual(["Boil noodles", "Toss with sauce"]);
   });
 
+  it("reads JSON-LD that has raw line breaks inside strings", () => {
+    const html = `<script type="application/ld+json">{"@type": "Recipe", "name": "Buckwheat Pancakes",
+      "description": "Light and fluffy.\nNot too sweet.",
+      "recipeIngredient": ["1 cup buckwheat flour", "1 large egg"],
+      "recipeInstructions": "Whisk everything.\nCook on a hot skillet."}</script>`;
+    const { draft, method } = extractRecipeFromHtml(html);
+    expect(method).toBe("structured");
+    expect(draft.ingredients).toEqual(["1 cup buckwheat flour", "1 large egg"]);
+    expect(draft.instructions).toEqual(["Whisk everything.", "Cook on a hot skillet."]);
+  });
+
   it("reports when nothing is found", () => {
     expect(extractRecipeFromHtml("<html><title>Hi</title></html>").method).toBe("none");
   });
