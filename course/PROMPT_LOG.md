@@ -179,3 +179,17 @@ Result: Claude ran the old and fixed parsers on 36 pages from 12 recipe sites wi
 Changes and why: Before, I approved a proposed fix and then tested the finished PR. This time I asked for the fix to be proven on one real page and then on a wider sample before any code went in. That confirmed the fix was safe, found a second bug early, and let me ask for minimal testing on the PR itself.
 
 Links: PR #35, issue #34, issue #37
+
+## 9. Reorganizing code review around cost
+Date: 2026-11-09
+Stage: review
+Tool: Claude Code (pr-helper, review-loop)
+
+Prompt:
+> what is your suggestion to organize all of this? I want the most bang for my buck, so want to keep code review process compact, and scales when the situations calls for it. Want to reduce tokens being burnt without minimizing on code quality
+
+Result: Claude proposed moving tests, lint and typecheck into a pre-commit hook and GitHub Actions, which cost no tokens, and spending AI review only where risk is higher. After a few rounds of questions, it built the hook and CI in PR #38 and updated the review-loop and pr-helper skills.
+
+Changes and why: Before, I added review steps one at a time as I learned about them. This time I stated the goal and the limit, which were quality at the lowest token cost, and asked for a structure. Then I adjusted one piece, using medium review for Risky and high only for login or user data scoping. Questioning each part before approving it also showed me which checks overlapped and which caught different problems.
+
+Links: PR #38, ~/.claude/skills/review-loop/SKILL.md, ~/.claude/skills/pr-helper/SKILL.md
