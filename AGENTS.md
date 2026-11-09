@@ -37,7 +37,7 @@ npm run migrate                # applies new files in db/migrations
 npm run seed -- you@example.com   # sample recipes and plan for one account
 ```
 
-Verify a change with `npm test && npm run lint && npm run typecheck`, plus `npm run build` when pages or data reads changed.
+A Husky pre-commit hook runs typegen, lint, typecheck and tests on every commit, so fix what it reports and never commit with `--no-verify`. GitHub Actions (`.github/workflows/checks.yml`) runs the same checks plus `npm run build` on every PR. Run `npm run build` locally only when pages or data reads changed and you want an answer before CI.
 
 ## Conventions
 

@@ -1,0 +1,5 @@
+# Runs on every commit. Fix what fails rather than committing with --no-verify.
+npx next typegen > /dev/null
+npm run lint --silent
+npm run typecheck --silent
+npm test --silent
