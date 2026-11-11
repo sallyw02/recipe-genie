@@ -67,6 +67,13 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
     setPaste((p) => (p === text ? "" : p));
   }
 
+  // Empties the new-recipe form so the next fill starts fresh instead of adding to it.
+  function clearForm() {
+    setV(initial);
+    setPaste("");
+    setFillNotice("");
+  }
+
   function quickFill() {
     setFillNotice("");
     fill(paste, splitRecipeText(paste));
@@ -236,6 +243,11 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
         <button className="btn btn-primary w-full py-2.5" disabled={pending}>
           {pending ? "Saving…" : v.id ? "Save changes" : "Save recipe"}
         </button>
+        {!v.id && (
+          <button type="button" onClick={clearForm} disabled={pending || organizing} className="btn w-full">
+            Clear form
+          </button>
+        )}
       </aside>
     </form>
   );
