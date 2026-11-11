@@ -208,10 +208,12 @@ describe("private data", () => {
 
   it("falls back without counting when AI isn't set up", async () => {
     session.userId = BEN;
+    const counts = () => sql`SELECT count FROM ai_import_usage WHERE user_id = ${BEN}`;
+    const before = await counts();
     ai.configured = false;
     expect(await actions.organizeRecipe(form({ text: "Soup" }))).toMatchObject({ fallback: expect.stringContaining("isn't set up") });
     ai.configured = true;
-    expect(await sql`SELECT count FROM ai_import_usage WHERE user_id = ${BEN}`).toEqual([{ count: 1 }]);
+    expect(await counts()).toEqual(before);
   });
 
   it("falls back to headings when the AI call fails", async () => {
