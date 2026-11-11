@@ -220,9 +220,12 @@ describe("private data", () => {
     session.userId = BEN;
     ai.fail = true;
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await actions.organizeRecipe(form({ text: "Soup" }))).toMatchObject({ fallback: expect.stringContaining("isn't working") });
-    error.mockRestore();
-    ai.fail = false;
+    try {
+      expect(await actions.organizeRecipe(form({ text: "Soup" }))).toMatchObject({ fallback: expect.stringContaining("isn't working") });
+    } finally {
+      error.mockRestore();
+      ai.fail = false;
+    }
   });
 
   it("deletes a user's rows along with their account", async () => {
