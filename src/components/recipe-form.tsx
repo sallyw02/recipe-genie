@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useMemo, useState, useTransition } from "react";
-import { organizeRecipe, saveRecipe, type FormState } from "@/lib/actions";
-import { DAILY_AI_IMPORTS, type OrganizedRecipe } from "@/lib/recipe-ai";
+import { organizeRecipe, type OrganizeResult, saveRecipe, type FormState } from "@/lib/actions";
+import { DAILY_AI_IMPORTS, type OrganizedRecipe, recipeTextForAi } from "@/lib/recipe-ai";
 import { CATEGORIES, COMMON_CUISINES, SOURCE_TYPES } from "@/lib/constants";
 import { formatQuantity, parseIngredientBlock } from "@/lib/ingredients";
 import { splitRecipeText } from "@/lib/recipe-text";
@@ -79,29 +79,64 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
     fill(paste, splitRecipeText(paste));
   }
 
-  function organizeWithAi() {
-    const text = paste;
+  // Calls the AI action, treating a failed request like any other reason AI couldn't help.
+  async function askAi(text: string): Promise<OrganizeResult> {
     const fd = new FormData();
     fd.set("text", text);
+    try {
+      return await organizeRecipe(fd);
+    } catch {
+      return { fallback: "AI import isn't working right now." };
+    }
+  }
+
+  // New recipe: adds the organized pasted text to the form.
+  function organizeWithAi() {
+    const text = paste;
     setFillNotice("");
     startOrganizing(async () => {
-      let res: Awaited<ReturnType<typeof organizeRecipe>>;
-      try {
-        res = await organizeRecipe(fd);
-      } catch {
-        res = { fallback: "AI import isn't working right now, so the text was sorted by headings instead." };
-      }
+      const res = await askAi(text);
       if (res.recipe) {
         fill(text, res.recipe);
         setFillNotice("Filled in by AI. Check it over before you save.");
       } else if (res.fallback) {
         fill(text, splitRecipeText(text));
-        setFillNotice(res.fallback);
+        setFillNotice(`${res.fallback} The text was sorted by headings instead.`);
       } else {
         setFillNotice(res.error ?? "Something went wrong. Try again.");
       }
     });
   }
+
+  // Edit page: replaces the ingredients, steps and notes with an organized version of what's there.
+  function reorganizeWithAi() {
+    const text = recipeTextForAi(v);
+    setFillNotice("");
+    startOrganizing(async () => {
+      const res = await askAi(text);
+      if (res.recipe) {
+        const r = res.recipe;
+        setV((cur) => ({
+          ...cur,
+          title: cur.title || r.title,
+          description: cur.description || r.description,
+          ingredients: r.ingredients.join("\n"),
+          instructions: r.steps.join("\n"),
+          notes: r.notes.join("\n"),
+          servings: cur.servings ?? r.servings,
+          prep_minutes: cur.prep_minutes ?? r.prepMinutes,
+          cook_minutes: cur.cook_minutes ?? r.cookMinutes,
+        }));
+        setFillNotice("Reorganized by AI. Check it over, then save, or leave without saving to keep the old version.");
+      } else if (res.fallback) {
+        setFillNotice(`${res.fallback} Nothing was changed.`);
+      } else {
+        setFillNotice(res.error ?? "Something went wrong. Try again.");
+      }
+    });
+  }
+
+  const canReorganize = Boolean(v.ingredients.trim() || v.instructions.trim() || v.description.trim());
 
   return (
     <form action={action} className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -133,6 +168,19 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
           </details>
         )}
 
+        {v.id && (
+          <div className="card space-y-2 p-4">
+            <button type="button" onClick={reorganizeWithAi} disabled={!canReorganize || organizing || pending} className="btn btn-primary">
+              {organizing ? "Reorganizing…" : "Reorganize with AI"}
+            </button>
+            <p className="text-xs text-muted">
+              Rewrites the ingredients, steps and notes below as one item or step per line. Nothing is saved until
+              you click Save changes. This sends the recipe&apos;s text to Anthropic. Up to {DAILY_AI_IMPORTS} a day.
+            </p>
+            {fillNotice && <p className="text-xs" role="status">{fillNotice}</p>}
+          </div>
+        )}
+
         <div>
           <label className="label" htmlFor="title">Title</label>
           <input id="title" name="title" value={v.title} onChange={set("title")} className="input text-base" required />
@@ -149,7 +197,7 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
               id="ingredients"
               name="ingredients"
               value={v.ingredients}
-              onChange={set("ingredients")}
+              readOnly={organizing} onChange={set("ingredients")}
               rows={12}
               className="input font-mono text-xs leading-relaxed"
               placeholder={"2 cups flour\n1 tsp salt\n3 large eggs\n鸡蛋 2个"}
@@ -174,11 +222,11 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
 
         <div>
           <label className="label" htmlFor="instructions">Steps, one per line</label>
-          <textarea id="instructions" name="instructions" value={v.instructions} onChange={set("instructions")} rows={8} className="input" placeholder="Start a line with ## to add a section heading." />
+          <textarea id="instructions" name="instructions" value={v.instructions} readOnly={organizing} onChange={set("instructions")} rows={8} className="input" placeholder="Start a line with ## to add a section heading." />
         </div>
         <div>
           <label className="label" htmlFor="notes">Notes</label>
-          <textarea id="notes" name="notes" value={v.notes} onChange={set("notes")} rows={3} className="input" />
+          <textarea id="notes" name="notes" value={v.notes} readOnly={organizing} onChange={set("notes")} rows={3} className="input" />
         </div>
       </div>
 

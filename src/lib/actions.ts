@@ -18,7 +18,7 @@ import {
   parseIngredientLine,
 } from "./ingredients";
 import { fetchRecipePage } from "./fetch-page";
-import { DAILY_AI_IMPORTS, MAX_PASTE_CHARS, type OrganizedRecipe } from "./recipe-ai";
+import { DAILY_AI_IMPORTS, MAX_AI_CHARS, type OrganizedRecipe } from "./recipe-ai";
 import { draftForStorage, extractRecipeFromHtml, type RecipeDraft } from "./recipe-import";
 import { requireUserId } from "./session";
 import { supabaseServer } from "./supabase";
@@ -213,7 +213,7 @@ export async function importRecipeFromUrl(_prev: FormState, fd: FormData): Promi
 
 export interface OrganizeResult {
   recipe?: OrganizedRecipe;
-  // Set when the form should sort the text with the rule-based parser instead.
+  // Why AI couldn't help. The form decides what to do instead.
   fallback?: string;
   error?: string;
 }
@@ -239,28 +239,28 @@ async function giveBackAiImport(userId: string, day: string) {
 // it first. Only the usage count is written, and no page shows it, so there is no refresh().
 export async function organizeRecipe(fd: FormData): Promise<OrganizeResult> {
   const userId = await requireUserId();
-  const text = str(fd, "text", MAX_PASTE_CHARS + 1);
+  const text = str(fd, "text", MAX_AI_CHARS + 1);
   if (!text) return { error: "Paste a caption or recipe text first." };
-  if (text.length > MAX_PASTE_CHARS) {
-    return { error: `That's too long to organize. Paste up to ${MAX_PASTE_CHARS.toLocaleString("en-US")} characters.` };
+  if (text.length > MAX_AI_CHARS) {
+    return { error: `That's too long for AI to organize. It takes up to ${MAX_AI_CHARS.toLocaleString("en-US")} characters.` };
   }
 
-  if (!aiConfigured()) return { fallback: "AI import isn't set up yet, so the text was sorted by headings instead." };
+  if (!aiConfigured()) return { fallback: "AI import isn't set up yet." };
 
   let day: string | null = null;
   try {
     day = await takeAiImport(userId);
     if (!day) {
-      return { fallback: `You've organized ${DAILY_AI_IMPORTS} recipes with AI today, so this one was sorted by headings instead.` };
+      return { fallback: `You've organized ${DAILY_AI_IMPORTS} recipes with AI today.` };
     }
     const recipe = await organizeRecipeText(text);
     if (recipe) return { recipe };
     await giveBackAiImport(userId, day);
-    return { fallback: "AI couldn't find a recipe in that text, so it was sorted by headings instead." };
+    return { fallback: "AI couldn't find a recipe in that text." };
   } catch (e) {
     console.error("AI import failed:", e instanceof Error ? e.message : e);
     if (day) await giveBackAiImport(userId, day).catch(() => {});
-    return { fallback: "AI import isn't working right now, so the text was sorted by headings instead." };
+    return { fallback: "AI import isn't working right now." };
   }
 }
 

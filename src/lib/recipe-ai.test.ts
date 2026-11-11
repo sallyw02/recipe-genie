@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseIngredientLine } from "./ingredients";
-import { parseOrganizedRecipe, RECIPE_SCHEMA } from "./recipe-ai";
+import { parseOrganizedRecipe, RECIPE_SCHEMA, recipeTextForAi } from "./recipe-ai";
 
 const reply = (fields: Record<string, unknown>) =>
   JSON.stringify({
@@ -63,6 +63,23 @@ describe("parseOrganizedRecipe", () => {
     expect(parseOrganizedRecipe("not json")).toBeNull();
     expect(parseOrganizedRecipe("[]")).toBeNull();
     expect(parseOrganizedRecipe("null")).toBeNull();
+  });
+});
+
+describe("recipeTextForAi", () => {
+  it("joins the form's fields under headings and skips empty ones", () => {
+    const text = recipeTextForAi({
+      title: "Garlic noodles",
+      description: "",
+      ingredients: "200g noodles, 4 cloves garlic",
+      instructions: "Boil noodles then fry garlic",
+      notes: "  ",
+    });
+    expect(text).toBe("Garlic noodles\n\nIngredients:\n200g noodles, 4 cloves garlic\n\nSteps:\nBoil noodles then fry garlic");
+  });
+
+  it("returns nothing for an empty form", () => {
+    expect(recipeTextForAi({ title: "", description: "", ingredients: "", instructions: "", notes: "" })).toBe("");
   });
 });
 

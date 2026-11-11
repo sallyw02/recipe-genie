@@ -14,9 +14,11 @@ The new-recipe form gets an "Organize with AI" button next to the existing quick
 
 Ingredient lines are asked for in the "amount unit name" form that `src/lib/ingredients.ts` already parses, in the caption's own language. Unit conversion, aisles and the shopping list stay rule-based.
 
+The edit page has a "Reorganize with AI" button that sends the recipe's current text through the same action and replaces the ingredients, steps and notes with the result. It is how a messy website import, a heading-sorted caption or an older recipe gets tidied, without separate AI code for each way a recipe comes in.
+
 This first version takes text only. Screenshots and multi-image posts are a later step. Recipes that are only spoken in a video are not covered.
 
-Each account can organize 30 recipes a day, counted in the `ai_import_usage` table. The count resets at midnight UTC. An import is counted when the call starts, so parallel requests cannot pass the limit, and handed back if the call errors or returns no usable recipe. When the limit is reached, the API key is missing, or the call fails or is refused, the form falls back to the rule-based parser and says so. Pasted text is capped at 8,000 characters.
+Each account can organize 30 recipes a day, counted in the `ai_import_usage` table. The count resets at midnight UTC. An import is counted when the call starts, so parallel requests cannot pass the limit, and handed back if the call errors or returns no usable recipe. When the limit is reached, the API key is missing, or the call fails or is refused, the form falls back to the rule-based parser and says so. Text sent to the model is capped at 20,000 characters, enough for a full recipe-site page. The new-recipe and edit pages set `maxDuration` to 60 seconds so a slow reply can still finish.
 
 The API key lives only in server environment settings. The form tells people that pasted text is sent to Anthropic.
 

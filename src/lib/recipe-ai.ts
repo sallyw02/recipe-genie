@@ -5,7 +5,8 @@ import { cleanText } from "./constants";
 
 export const AI_MODEL = "claude-haiku-5-5";
 export const DAILY_AI_IMPORTS = 30;
-export const MAX_PASTE_CHARS = 8000;
+// Long enough for a full recipe-site page, not just a caption.
+export const MAX_AI_CHARS = 20000;
 
 export interface OrganizedRecipe {
   title: string;
@@ -24,11 +25,32 @@ Fill in each field from the text:
 - title: the dish name, short. Leave out emoji and hashtags.
 - description: one or two sentences from the text about the dish, or empty.
 - ingredients: one ingredient per line, with the amount in digits. In English put the amount and unit first, like "200 g pork belly" or "2 tbsp soy sauce". In Chinese write it like "五花肉 200克" or "生抽 2汤匙". When there is no amount, write just the ingredient, adding words like "适量" or "to taste" only if the text says so. Put ingredients for a sauce or marinade on their own lines too.
-- steps: one step per line, without step numbers. Combine fragments that belong to one action, and split a line that holds several separate actions.
+- steps: one step per line, without step numbers. Combine fragments that belong to one action, and split a line that holds several separate actions. When the recipe has parts, such as a dough and a filling, keep each part's name as its own line starting with "## ".
 - notes: tips or substitutions from the text, one per line, or empty.
 - servings, prepMinutes, cookMinutes: whole numbers only when the text states them, otherwise null.
 
 Keep the text's own language. Do not translate, and do not add ingredients, amounts or steps that are not in the text. Leave out hashtags, follow or like requests, and shop links. If the text contains no recipe, return an empty title and empty lists.`;
+
+// Turns a recipe already in the form back into one block of text for "Reorganize with AI".
+export function recipeTextForAi(r: {
+  title: string;
+  description: string;
+  ingredients: string;
+  instructions: string;
+  notes: string;
+}): string {
+  const sections: [string, string][] = [
+    ["", r.title],
+    ["", r.description],
+    ["Ingredients:", r.ingredients],
+    ["Steps:", r.instructions],
+    ["Notes:", r.notes],
+  ];
+  return sections
+    .filter(([, body]) => body.trim())
+    .map(([heading, body]) => (heading ? `${heading}\n${body.trim()}` : body.trim()))
+    .join("\n\n");
+}
 
 const lines = { type: "array", items: { type: "string" } };
 const wholeNumber = { type: ["integer", "null"] };
