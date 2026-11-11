@@ -16,7 +16,7 @@ Ingredient lines are asked for in the "amount unit name" form that `src/lib/ingr
 
 This first version takes text only. Screenshots and multi-image posts are a later step. Recipes that are only spoken in a video are not covered.
 
-Each account can organize 30 recipes a day, counted in the `ai_import_usage` table. The count resets at midnight UTC. When the limit is reached, the API key is missing, or the call fails or is refused, the form falls back to the rule-based parser and says so. Pasted text is capped at 8,000 characters.
+Each account can organize 30 recipes a day, counted in the `ai_import_usage` table. The count resets at midnight UTC. An import is counted when the call starts, so parallel requests cannot pass the limit, and handed back if the call errors or returns no usable recipe. When the limit is reached, the API key is missing, or the call fails or is refused, the form falls back to the rule-based parser and says so. Pasted text is capped at 8,000 characters.
 
 The API key lives only in server environment settings. The form tells people that pasted text is sent to Anthropic.
 

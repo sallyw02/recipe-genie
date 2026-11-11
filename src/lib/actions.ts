@@ -218,15 +218,21 @@ export interface OrganizeResult {
   error?: string;
 }
 
-// Counts one AI import for today and says whether it was within the daily limit.
-async function takeAiImport(userId: string): Promise<boolean> {
-  const rows = await sql`
+// Counts one AI import for today before the call, so parallel requests can't pass the limit.
+// Returns the day it was counted on, or null when the daily limit is already reached.
+async function takeAiImport(userId: string): Promise<string | null> {
+  const [row] = await sql<{ day: string }[]>`
     INSERT INTO ai_import_usage (user_id, day, count)
     VALUES (${userId}, (now() AT TIME ZONE 'utc')::date, 1)
     ON CONFLICT (user_id, day) DO UPDATE SET count = ai_import_usage.count + 1
       WHERE ai_import_usage.count < ${DAILY_AI_IMPORTS}
-    RETURNING count`;
-  return rows.length > 0;
+    RETURNING day::text`;
+  return row?.day ?? null;
+}
+
+// Hands back an import whose AI call failed, so only useful results count toward the limit.
+async function giveBackAiImport(userId: string, day: string) {
+  await sql`UPDATE ai_import_usage SET count = count - 1 WHERE user_id = ${userId} AND day = ${day}::date AND count > 0`;
 }
 
 // Returns the organized recipe to fill the form instead of saving it, so the person reviews
@@ -241,15 +247,19 @@ export async function organizeRecipe(fd: FormData): Promise<OrganizeResult> {
 
   if (!aiConfigured()) return { fallback: "AI import isn't set up yet, so the text was sorted by headings instead." };
 
+  let day: string | null = null;
   try {
-    if (!(await takeAiImport(userId))) {
+    day = await takeAiImport(userId);
+    if (!day) {
       return { fallback: `You've organized ${DAILY_AI_IMPORTS} recipes with AI today, so this one was sorted by headings instead.` };
     }
     const recipe = await organizeRecipeText(text);
     if (recipe) return { recipe };
+    await giveBackAiImport(userId, day);
     return { fallback: "AI couldn't find a recipe in that text, so it was sorted by headings instead." };
   } catch (e) {
     console.error("AI import failed:", e instanceof Error ? e.message : e);
+    if (day) await giveBackAiImport(userId, day).catch(() => {});
     return { fallback: "AI import isn't working right now, so the text was sorted by headings instead." };
   }
 }
