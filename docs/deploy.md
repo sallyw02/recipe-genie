@@ -6,13 +6,16 @@ Recipe Genie runs on Vercel, with Supabase for the database and logins. Local de
 
 Sign in to Vercel with GitHub, choose Add New Project, and import this repository. Vercel detects Next.js, so the build settings can stay as they are.
 
-Before deploying, add these three environment variables with the values from your `.env.local`, for all environments.
+Before deploying, add these four environment variables with the values from your `.env.local`, for all environments.
 
 ```
 DATABASE_URL
 NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+ANTHROPIC_API_KEY
 ```
+
+ANTHROPIC_API_KEY comes from an API key you create at platform.claude.com. Set a monthly spending limit there too. Without the key, "Organize with AI" falls back to sorting by headings.
 
 DATABASE_URL must be the transaction pooler address on port 6543. After the deploy finishes, note the live address Vercel gives you.
 

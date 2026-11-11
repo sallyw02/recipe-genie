@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Recipe Genie is a Next.js app, hosted on Vercel with Supabase for Postgres and logins, where each person has a private account for saving recipes, planning meals on a weekly calendar, and turning planned meals into one aisle-grouped shopping list. Ingredient parsing and recipe import are rule-based, in English and Chinese, and use no AI.
+Recipe Genie is a Next.js app, hosted on Vercel with Supabase for Postgres and logins, where each person has a private account for saving recipes, planning meals on a weekly calendar, and turning planned meals into one aisle-grouped shopping list. Ingredient parsing and recipe import are rule-based, in English and Chinese. The one exception is "Organize with AI", which sends pasted caption text to Claude Haiku (see `docs/adr/0002-ai-recipe-import.md`).
 
 ## Standards and decisions
 
@@ -19,7 +19,7 @@ This repo is also a class project. At the end of a session, review how I prompte
 - `src/lib/data.ts`: all reads. `src/lib/actions.ts`: all writes, as `"use server"` actions.
 - `src/lib/db.ts`: the Postgres connection, through Supabase's transaction pooler. `db/migrations/` holds the schema.
 - `src/lib/session.ts`, `src/lib/supabase.ts` and `src/proxy.ts`: login and sessions.
-- Pure logic with tests: `ingredients.ts` (parse, convert units, aggregate, aisles), `staples.ts`, `recipe-import.ts` (schema.org JSON-LD), `recipe-text.ts` (pasted captions), `dates.ts`.
+- Pure logic with tests: `ingredients.ts` (parse, convert units, aggregate, aisles), `staples.ts`, `recipe-import.ts` (schema.org JSON-LD), `recipe-text.ts` (pasted captions), `recipe-ai.ts` (the AI import prompt and reply checks), `dates.ts`. The API call itself is in `ai.ts`, which is mocked in tests.
 - Main flow: `src/app/shopping/page.tsx` → `getPlannedShopping` in `data.ts` → `aggregateIngredients` in `ingredients.ts`; saving it goes through `createListFromPlan` in `actions.ts`.
 
 ## Commands

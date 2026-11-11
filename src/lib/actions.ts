@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
+import { aiConfigured, organizeRecipeText } from "./ai";
 import { isEmail, passwordProblem, RESET_COOKIE } from "./auth";
 import { CATEGORIES, cleanText, guessSourceType, isRowId, MEAL_SLOTS, SOURCE_TYPES } from "./constants";
 import { plannedIngredientInputs } from "./data";
@@ -17,6 +18,7 @@ import {
   parseIngredientLine,
 } from "./ingredients";
 import { fetchRecipePage } from "./fetch-page";
+import { DAILY_AI_IMPORTS, MAX_PASTE_CHARS, type OrganizedRecipe } from "./recipe-ai";
 import { draftForStorage, extractRecipeFromHtml, type RecipeDraft } from "./recipe-import";
 import { requireUserId } from "./session";
 import { supabaseServer } from "./supabase";
@@ -207,6 +209,49 @@ export async function importRecipeFromUrl(_prev: FormState, fd: FormData): Promi
   }
   const id = await insertDraft(draftForStorage(draft), url, userId);
   redirect(method === "structured" ? `/recipes/${id}?imported=1` : `/recipes/${id}/edit?imported=partial`);
+}
+
+export interface OrganizeResult {
+  recipe?: OrganizedRecipe;
+  // Set when the form should sort the text with the rule-based parser instead.
+  fallback?: string;
+  error?: string;
+}
+
+// Counts one AI import for today and says whether it was within the daily limit.
+async function takeAiImport(userId: string): Promise<boolean> {
+  const rows = await sql`
+    INSERT INTO ai_import_usage (user_id, day, count)
+    VALUES (${userId}, (now() AT TIME ZONE 'utc')::date, 1)
+    ON CONFLICT (user_id, day) DO UPDATE SET count = ai_import_usage.count + 1
+      WHERE ai_import_usage.count < ${DAILY_AI_IMPORTS}
+    RETURNING count`;
+  return rows.length > 0;
+}
+
+// Returns the organized recipe to fill the form instead of saving it, so the person reviews
+// it first. Only the usage count is written, and no page shows it, so there is no refresh().
+export async function organizeRecipe(fd: FormData): Promise<OrganizeResult> {
+  const userId = await requireUserId();
+  const text = str(fd, "text", MAX_PASTE_CHARS + 1);
+  if (!text) return { error: "Paste a caption or recipe text first." };
+  if (text.length > MAX_PASTE_CHARS) {
+    return { error: `That's too long to organize. Paste up to ${MAX_PASTE_CHARS.toLocaleString("en-US")} characters.` };
+  }
+
+  if (!aiConfigured()) return { fallback: "AI import isn't set up yet, so the text was sorted by headings instead." };
+  if (!(await takeAiImport(userId))) {
+    return { fallback: `You've organized ${DAILY_AI_IMPORTS} recipes with AI today, so this one was sorted by headings instead.` };
+  }
+
+  try {
+    const recipe = await organizeRecipeText(text);
+    if (recipe) return { recipe };
+    return { fallback: "AI couldn't find a recipe in that text, so it was sorted by headings instead." };
+  } catch (e) {
+    console.error("AI import failed:", e instanceof Error ? e.message : e);
+    return { fallback: "AI import isn't working right now, so the text was sorted by headings instead." };
+  }
 }
 
 export async function deleteRecipe(fd: FormData) {

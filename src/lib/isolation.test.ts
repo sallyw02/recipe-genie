@@ -26,6 +26,12 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({ has: () => session.resetLink, delete: () => {} }),
 }));
+const ai = vi.hoisted(() => ({ configured: true }));
+const ORGANIZED = { title: "Soup", description: "", ingredients: ["2 carrots"], steps: ["Simmer"], notes: [], servings: null, prepMinutes: null, cookMinutes: null };
+vi.mock("./ai", () => ({
+  aiConfigured: () => ai.configured,
+  organizeRecipeText: async () => ORGANIZED,
+}));
 vi.mock("./supabase", () => ({ supabaseServer: async () => ({ auth: { updateUser: session.updateUser } }) }));
 vi.mock("./session", () => ({
   requireUserId: async () => {
@@ -181,6 +187,28 @@ describe("private data", () => {
     await actions.updateItem(form({ list_id: newest.id, item_id: onion.id, text: "1 cup water" }));
     const after = (await data.getShoppingList(newest.id))?.items ?? [];
     expect(after.find((i) => i.id === onion.id)).toMatchObject({ name: "water", keep: true });
+  });
+
+  it("counts AI imports against each person's own daily limit", async () => {
+    const organize = () => actions.organizeRecipe(form({ text: "Soup: 2 carrots, simmer" }));
+    session.userId = ALICE;
+    for (let i = 0; i < 30; i++) expect(await organize()).toEqual({ recipe: ORGANIZED });
+    expect(await organize()).toMatchObject({ fallback: expect.stringContaining("30 recipes") });
+
+    session.userId = BEN;
+    expect(await organize()).toEqual({ recipe: ORGANIZED });
+    expect(await sql`SELECT user_id, count FROM ai_import_usage ORDER BY count`).toEqual([
+      { user_id: BEN, count: 1 },
+      { user_id: ALICE, count: 30 },
+    ]);
+  });
+
+  it("falls back without counting when AI isn't set up", async () => {
+    session.userId = BEN;
+    ai.configured = false;
+    expect(await actions.organizeRecipe(form({ text: "Soup" }))).toMatchObject({ fallback: expect.stringContaining("isn't set up") });
+    ai.configured = true;
+    expect(await sql`SELECT count FROM ai_import_usage WHERE user_id = ${BEN}`).toEqual([{ count: 1 }]);
   });
 
   it("deletes a user's rows along with their account", async () => {

@@ -1,0 +1,33 @@
+# 2. Pasted recipe text can be organized by an AI model
+
+Status: accepted, November 2026
+
+## Context
+
+Most recipes people save come from RedNote posts and Instagram Reels. Their captions have no common format. Some use headings like "食材" or "Method", some mix ingredients into the steps, and some have no structure at all. The rule-based parser in `src/lib/recipe-text.ts` sorts lines by finding headings, so every new source needed another rule, and a rule written for one creator rarely helped with the next.
+
+Turning captions into tidy recipes isn't the app's main job. That job is turning planned meals into a shopping list. Sending people to a separate app such as ReciMe to clean up recipes was considered and rejected, because the point of Recipe Genie is to keep everything in one place.
+
+## Decision
+
+The new-recipe form gets an "Organize with AI" button next to the existing quick-fill box. It sends the pasted text to Claude Haiku 5.5 through the Anthropic API. The model must reply in a fixed shape (title, description, ingredient lines, steps, notes, servings and times), and the server checks that shape again before using it. The result fills in the form, and nothing is saved until the person reviews it and clicks save.
+
+Ingredient lines are asked for in the "amount unit name" form that `src/lib/ingredients.ts` already parses, in the caption's own language. Unit conversion, aisles and the shopping list stay rule-based.
+
+This first version takes text only. Screenshots and multi-image posts are a later step. Recipes that are only spoken in a video are not covered.
+
+Each account can organize 30 recipes a day, counted in the `ai_import_usage` table. When the limit is reached, the API key is missing, or the call fails or is refused, the form falls back to the rule-based parser and says so. Pasted text is capped at 8,000 characters.
+
+The API key lives only in server environment settings. The form tells people that pasted text is sent to Anthropic.
+
+## Consequences
+
+Captions in any format can be imported without writing new rules, at a cost well under a tenth of a cent per recipe. A monthly spending limit is set in the Anthropic console as a backstop.
+
+The app now depends on an outside paid service for this one feature. If the service is down or the key is removed, importing still works through the rule-based parser, only less well.
+
+Pasted recipe text leaves the app and is processed by Anthropic.
+
+The model can still misread a caption. Because the result fills the form instead of being saved directly, a person always checks it first.
+
+The project description in AGENTS.md no longer says the app uses no AI.
