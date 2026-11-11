@@ -46,7 +46,7 @@ async function ListView({ params }: Pick<PageProps<"/shopping/[id]">, "params">)
           </form>
         </div>
       </div>
-      <ShoppingListView items={list.items} staples={list.staples} listId={list.id} />
+      <ShoppingListView items={list.items} listId={list.id} />
     </div>
   );
 }

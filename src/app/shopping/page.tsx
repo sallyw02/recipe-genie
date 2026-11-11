@@ -27,7 +27,7 @@ async function Shopping({ searchParams }: Pick<PageProps<"/shopping">, "searchPa
   const endParam = typeof sp.end === "string" && isISODate(sp.end) ? sp.end : addDays(start, 6);
   const end = endParam < start ? start : endParam;
 
-  const [{ items: all, meals, staples }, lists] = await Promise.all([getPlannedShopping(start, end), listShoppingLists()]);
+  const [{ items: all, meals }, lists] = await Promise.all([getPlannedShopping(start, end), listShoppingLists()]);
   const thisWeek = startOfWeek(today);
   const presets = [
     { label: "This week", start: thisWeek, end: addDays(thisWeek, 6) },
@@ -99,7 +99,6 @@ async function Shopping({ searchParams }: Pick<PageProps<"/shopping">, "searchPa
             <PlanPreview
               key={`${start}-${end}`}
               items={all}
-              staples={staples}
               start={start}
               end={end}
               summary={[

@@ -19,7 +19,6 @@ import {
 import { fetchRecipePage } from "./fetch-page";
 import { draftForStorage, extractRecipeFromHtml, type RecipeDraft } from "./recipe-import";
 import { requireUserId } from "./session";
-import { parseStapleNames, presetCovers } from "./staples";
 import { supabaseServer } from "./supabase";
 
 export interface FormState {
@@ -312,9 +311,13 @@ export async function createListFromPlan(fd: FormData) {
     const [{ id }] = await tx<{ id: number }[]>`
       INSERT INTO shopping_lists (user_id, name, start_date, end_date) VALUES (${userId}, ${name}, ${start}, ${end}) RETURNING id`;
     await insertItems(tx, id, inputs);
-    // Items you said you already have ("Have it") start folded away on this list.
-    const have = fd.getAll("have").map((v) => cleanString(v)).filter(Boolean).slice(0, 500);
+    // Items you said you already have ("Have it") start folded away on this list,
+    // and staples you added back stay on it.
+    const names = (key: string) => fd.getAll(key).map((v) => cleanString(v, 200)).filter(Boolean).slice(0, 500);
+    const have = names("have");
+    const keep = names("keep");
     if (have.length) await tx`UPDATE shopping_items SET have = 1 WHERE list_id = ${id} AND name IN ${tx(have)}`;
+    if (keep.length) await tx`UPDATE shopping_items SET keep = 1 WHERE list_id = ${id} AND name IN ${tx(keep)}`;
     return id;
   });
   redirect(`/shopping/${listId}`);
@@ -363,14 +366,7 @@ export async function setItemChecked(fd: FormData) {
   const itemId = int(fd, "item_id");
   if (!listId || !itemId) return;
   const checked = str(fd, "checked") === "true";
-  await sql.begin(async (tx) => {
-    await tx`UPDATE shopping_items SET checked = ${checked ? 1 : 0} WHERE id = ${itemId} AND ${inOwnList(listId, userId)}`;
-    // Buying a running-low staple restocks it.
-    if (checked) {
-      await tx`UPDATE staples SET low = 0 WHERE user_id = ${userId}
-                AND name = (SELECT name FROM shopping_items WHERE id = ${itemId} AND ${inOwnList(listId, userId)})`;
-    }
-  });
+  await sql`UPDATE shopping_items SET checked = ${checked ? 1 : 0} WHERE id = ${itemId} AND ${inOwnList(listId, userId)}`;
   refresh();
 }
 
@@ -420,132 +416,15 @@ export async function deleteList(fd: FormData) {
 }
 
 
-// Pulls a staple back onto one list ("I need it this time"), or folds it away again.
+// Adds a folded item back onto one list, or folds a staple away again.
 export async function setItemKeep(fd: FormData) {
   const userId = await requireUserId();
   const listId = int(fd, "list_id");
   const itemId = int(fd, "item_id");
   if (!listId || !itemId) return;
-  // "Need it" also undoes "Have it".
+  // "Add back" also undoes "Have it".
   const keep = str(fd, "keep") === "true";
   await sql`UPDATE shopping_items SET keep = ${keep ? 1 : 0}${keep ? sql`, have = 0` : sql``}
             WHERE id = ${itemId} AND ${inOwnList(listId, userId)}`;
-  refresh();
-}
-
-// ---------- Staples (Profile) ----------
-
-// Adds a staple (or restocks an existing one) along with its preset pairings.
-async function insertStaple(tx: Transaction, name: string, userId: string) {
-  const [row] = await tx<{ id: number }[]>`
-    INSERT INTO staples (user_id, name) VALUES (${userId}, ${name})
-    ON CONFLICT (user_id, name) DO UPDATE SET low = 0 RETURNING id`;
-  for (const cover of presetCovers(name)) {
-    await tx`INSERT INTO staple_covers (staple_id, name) VALUES (${row.id}, ${cover}) ON CONFLICT DO NOTHING`;
-  }
-}
-
-export async function addStaples(fd: FormData) {
-  const userId = await requireUserId();
-  await sql.begin(async (tx) => {
-    for (const name of parseStapleNames(str(fd, "names", 2000))) await insertStaple(tx, name, userId);
-  });
-  refresh();
-}
-
-// Records that a staple also covers another ingredient: "your salt covers sea salt".
-export async function addStapleCover(fd: FormData) {
-  const userId = await requireUserId();
-  const staple = str(fd, "staple", 60);
-  const cover = normalizeName(str(fd, "cover", 60));
-  if (!staple || !cover) return;
-  const [row] = await sql<{ id: number }[]>`SELECT id FROM staples WHERE user_id = ${userId} AND name = ${staple}`;
-  if (row) await sql`INSERT INTO staple_covers (staple_id, name) VALUES (${row.id}, ${cover}) ON CONFLICT DO NOTHING`;
-  refresh();
-}
-
-// ---------- Preview actions that can be undone ----------
-// The shopping preview keeps a history of these so the latest one can be reversed.
-
-export type PreviewChange =
-  | { kind: "staple"; name: string; created: boolean; wasLow: boolean }
-  | { kind: "cover"; staple: string; cover: string };
-
-export async function alwaysHaveFromPreview(name: string): Promise<PreviewChange | null> {
-  const userId = await requireUserId();
-  const [staple] = parseStapleNames(cleanString(name));
-  if (!staple) return null;
-  const [before] = await sql<{ low: number }[]>`SELECT low FROM staples WHERE user_id = ${userId} AND name = ${staple}`;
-  await sql.begin((tx) => insertStaple(tx, staple, userId));
-  refresh();
-  return { kind: "staple", name: staple, created: !before, wasLow: before?.low === 1 };
-}
-
-export async function coverFromPreview(stapleName: string, cover: string): Promise<PreviewChange | null> {
-  const userId = await requireUserId();
-  const staple = cleanString(stapleName);
-  const name = normalizeName(cleanString(cover, 60));
-  if (!staple || !name) return null;
-  const [row] = await sql<{ id: number }[]>`SELECT id FROM staples WHERE user_id = ${userId} AND name = ${staple}`;
-  if (!row) return null;
-  const res = await sql`INSERT INTO staple_covers (staple_id, name) VALUES (${row.id}, ${name}) ON CONFLICT DO NOTHING`;
-  refresh();
-  // Nothing to undo if the pairing was already there.
-  return res.count ? { kind: "cover", staple, cover: name } : null;
-}
-
-export async function undoPreviewChange(change: PreviewChange) {
-  const userId = await requireUserId();
-  if (change?.kind === "staple") {
-    const name = cleanString(change.name);
-    // A brand-new staple is removed; an existing one goes back to how it was.
-    if (change.created) await sql`DELETE FROM staples WHERE user_id = ${userId} AND name = ${name}`;
-    else await sql`UPDATE staples SET low = ${change.wasLow ? 1 : 0} WHERE user_id = ${userId} AND name = ${name}`;
-  } else if (change?.kind === "cover") {
-    const staple = cleanString(change.staple);
-    const cover = cleanString(change.cover);
-    await sql`DELETE FROM staple_covers WHERE name = ${cover}
-              AND staple_id = (SELECT id FROM staples WHERE user_id = ${userId} AND name = ${staple})`;
-  }
-  refresh();
-}
-
-export async function removeStapleCover(fd: FormData) {
-  const userId = await requireUserId();
-  const stapleId = int(fd, "staple_id");
-  const cover = str(fd, "cover", 60);
-  if (stapleId && cover) {
-    await sql`DELETE FROM staple_covers WHERE name = ${cover}
-              AND staple_id = (SELECT id FROM staples WHERE id = ${stapleId} AND user_id = ${userId})`;
-  }
-  refresh();
-}
-
-export async function removeStaple(fd: FormData) {
-  const userId = await requireUserId();
-  const id = int(fd, "id");
-  if (id) await sql`DELETE FROM staples WHERE id = ${id} AND user_id = ${userId}`;
-  refresh();
-}
-
-export async function setStapleLow(fd: FormData) {
-  const userId = await requireUserId();
-  const id = int(fd, "id");
-  if (id) await sql`UPDATE staples SET low = ${str(fd, "low") === "true" ? 1 : 0} WHERE id = ${id} AND user_id = ${userId}`;
-  refresh();
-}
-
-// "I always have this" from a shopping list line.
-export async function alwaysHaveItem(fd: FormData) {
-  const userId = await requireUserId();
-  const listId = int(fd, "list_id");
-  const itemId = int(fd, "item_id");
-  if (!listId || !itemId) return;
-  const [item] = await sql<{ name: string }[]>`SELECT name FROM shopping_items WHERE id = ${itemId} AND ${inOwnList(listId, userId)}`;
-  if (!item) return;
-  await sql.begin(async (tx) => {
-    await insertStaple(tx, item.name, userId);
-    await tx`UPDATE shopping_items SET keep = 0, have = 0 WHERE id = ${itemId} AND ${inOwnList(listId, userId)}`;
-  });
   refresh();
 }
