@@ -1,58 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { isFoldedStaple, matchStaple, nearStaple, parseStapleNames, presetCovers, stockedIndex, type Staple } from "./staples";
-
-const staple = (name: string, extra: Partial<Staple> = {}): Staple => ({ id: 0, name, low: false, covers: [], ...extra });
+import { isFolded, isStaple } from "./staples";
 
 describe("staples", () => {
-  it("normalizes typed names", () => {
-    expect(parseStapleNames("Salt, Light Soy Sauce\nchili flakes，生抽, salt")).toEqual([
-      "salt", "light soy sauce", "chili flake", "生抽",
-    ]);
+  it("knows common pantry items in English and Chinese", () => {
+    for (const name of ["salt", "Sea Salt", "black peppercorns", "pepper", "chili flakes", "olive oil", "water", "盐", "生抽", "黑胡椒粒"]) {
+      expect(isStaple(name)).toBe(true);
+    }
   });
 
-  it("lets a specific staple cover a general ingredient, not the reverse", () => {
-    const index = stockedIndex([staple("light soy sauce"), staple("salt")]);
-    expect(matchStaple("soy sauce", index)).toBe("light soy sauce");
-    expect(matchStaple("light soy sauce", index)).toBe("light soy sauce");
-    expect(matchStaple("dark soy sauce", index)).toBeNull();
-    expect(matchStaple("sea salt", index)).toBeNull();
-    expect(matchStaple("salt", index)).toBe("salt");
+  it("leaves fresh things and unrelated items off", () => {
+    for (const name of ["eggs", "milk", "butter", "garlic", "ginger", "onion", "bell pepper", "鸡蛋", "牛奶", "salted butter"]) {
+      expect(isStaple(name)).toBe(false);
+    }
   });
 
-  it("uses learned and preset pairings", () => {
-    const index = stockedIndex([staple("salt", { covers: presetCovers("salt") }), staple("bread flour", { covers: ["strong flour"] })]);
-    expect(matchStaple("sea salt", index)).toBe("salt");
-    expect(matchStaple("kosher salt", index)).toBe("salt");
-    expect(matchStaple("strong flour", index)).toBe("bread flour");
-    expect(matchStaple("cake flour", index)).toBeNull();
-  });
-
-  it("asks about near matches it hasn't been told about", () => {
-    const index = stockedIndex([staple("salt"), staple("flour")]);
-    expect(nearStaple("sea salt", index)).toBe("salt");
-    expect(nearStaple("bread flour", index)).toBe("flour");
-    expect(nearStaple("unsalted butter", index)).toBeNull();
-    expect(nearStaple("salt", index)).toBeNull();
-  });
-
-  it("matches Chinese pantry names to English staples", () => {
-    const index = stockedIndex([staple("生抽"), staple("盐", { covers: presetCovers("盐") })]);
-    expect(matchStaple("soy sauce", index)).toBe("生抽");
-    expect(matchStaple("酱油", index)).toBe("生抽");
-    expect(matchStaple("老抽", index)).toBeNull();
-    expect(matchStaple("sea salt", index)).toBe("盐");
-  });
-
-  it("ignores staples that are running low", () => {
-    const index = stockedIndex([staple("dark soy sauce", { low: true })]);
-    expect(matchStaple("soy sauce", index)).toBeNull();
-  });
-
-  it("folds have-it items and covered staples, but not kept or ticked ones", () => {
-    const index = stockedIndex([staple("salt")]);
-    expect(isFoldedStaple({ name: "butter", checked: false, have: true }, index)).toBe(true);
-    expect(isFoldedStaple({ name: "salt", checked: false }, index)).toBe(true);
-    expect(isFoldedStaple({ name: "salt", checked: false, keep: true }, index)).toBe(false);
-    expect(isFoldedStaple({ name: "salt", checked: true }, index)).toBe(false);
+  it("folds have-it items and staples, but not added-back or ticked ones", () => {
+    expect(isFolded({ name: "butter", checked: false, have: true })).toBe(true);
+    expect(isFolded({ name: "salt", checked: false })).toBe(true);
+    expect(isFolded({ name: "salt", checked: false, keep: true })).toBe(false);
+    expect(isFolded({ name: "salt", checked: true })).toBe(false);
+    expect(isFolded({ name: "butter", checked: false })).toBe(false);
   });
 });

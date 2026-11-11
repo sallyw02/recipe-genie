@@ -1,19 +1,17 @@
 "use client";
 
 import { useOptimistic, useRef, useState, startTransition } from "react";
-import { addItemToList, alwaysHaveItem, removeItem, setItemChecked, setItemKeep, updateItem } from "@/lib/actions";
+import { addItemToList, removeItem, setItemChecked, setItemKeep, updateItem } from "@/lib/actions";
 import { AISLES, formatQuantity } from "@/lib/ingredients";
 import type { ShoppingItem } from "@/lib/data";
-import { isFoldedStaple, matchStaple, stockedIndex, type Staple, type StapleIndex } from "@/lib/staples";
+import { isFolded, isStaple } from "@/lib/staples";
 import { PencilIcon, TrashIcon } from "./icons";
 
 export function ShoppingListView({
   items,
-  staples,
   listId,
 }: {
   items: ShoppingItem[];
-  staples: Staple[];
   listId: number;
 }) {
   const [optimistic, setOptimistic] = useOptimistic(items, (state, { id, checked }: { id: number; checked: boolean }) =>
@@ -34,9 +32,8 @@ export function ShoppingListView({
     });
   }
 
-  const stocked = stockedIndex(staples);
-  const folded = optimistic.filter((i) => isFoldedStaple(i, stocked));
-  const main = optimistic.filter((i) => !isFoldedStaple(i, stocked));
+  const folded = optimistic.filter((i) => isFolded(i));
+  const main = optimistic.filter((i) => !isFolded(i));
   const remaining = main.filter((i) => !i.checked).length;
   const aisles = AISLES.map((a) => ({ aisle: a, items: main.filter((i) => i.aisle === a) })).filter((g) => g.items.length);
 
@@ -87,8 +84,7 @@ export function ShoppingListView({
                   listId={listId}
                   onToggle={() => toggle(item)}
                   editMode={editMode}
-                  canMarkStaple={!matchStaple(item.name, stocked)}
-                  isKeptStaple={item.keep && matchStaple(item.name, stocked) !== null}
+                  isAddedBackStaple={item.keep && isStaple(item.name)}
                 />
               ))}
             </ul>
@@ -103,15 +99,15 @@ export function ShoppingListView({
             <span className="text-muted">: {folded.map((i) => i.name).join(", ")}</span>
           </summary>
           <p className="mt-2 text-xs text-muted">
-            Staples from your Profile, and things you said you have. Tap
-            “Need it” to put one back on this list.
+            Pantry staples most kitchens have, and things you said you have. Tap
+            “Add back” to put one back on this list.
           </p>
           <ul className="mt-2 divide-y divide-line">
             {folded.map((item) => (
               <li key={item.id} className="flex items-center gap-3 py-2 text-sm">
                 <div className="flex-1">
                   <span className="font-medium">{item.name}</span>
-                  <CoveredBy name={item.name} stocked={stocked} have={item.have} />
+                  {item.have && <span className="ml-1 text-xs text-muted">(have it this time)</span>}
                   {item.quantity !== null && <span className="ml-2 text-muted">{formatQuantity(item.quantity, item.unit)}</span>}
                   {item.sources.length > 0 && <p className="text-xs text-muted">{item.sources.join(", ")}</p>}
                 </div>
@@ -119,7 +115,7 @@ export function ShoppingListView({
                   <input type="hidden" name="list_id" value={listId} />
                   <input type="hidden" name="item_id" value={item.id} />
                   <input type="hidden" name="keep" value="true" />
-                  <button className="btn btn-sm">Need it</button>
+                  <button className="btn btn-sm">Add back</button>
                 </form>
               </li>
             ))}
@@ -135,15 +131,13 @@ function ItemRow({
   listId,
   onToggle,
   editMode,
-  canMarkStaple,
-  isKeptStaple,
+  isAddedBackStaple,
 }: {
   item: ShoppingItem;
   listId: number;
   onToggle: () => void;
   editMode: boolean;
-  canMarkStaple: boolean;
-  isKeptStaple: boolean;
+  isAddedBackStaple: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const amount = formatQuantity(item.quantity, item.unit);
@@ -176,19 +170,12 @@ function ItemRow({
         </form>
         <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
           {item.sources.length > 0 && <span>For {item.sources.join(", ")}</span>}
-          {canMarkStaple && (
-            <form action={alwaysHaveItem}>
-              <input type="hidden" name="list_id" value={listId} />
-              <input type="hidden" name="item_id" value={item.id} />
-              <button className="underline hover:text-ink">I always have this (add to Profile staples)</button>
-            </form>
-          )}
-          {isKeptStaple && (
+          {isAddedBackStaple && (
             <form action={setItemKeep}>
               <input type="hidden" name="list_id" value={listId} />
               <input type="hidden" name="item_id" value={item.id} />
               <input type="hidden" name="keep" value="false" />
-              <button className="underline hover:text-ink">Don&apos;t need it after all (fold back into staples)</button>
+              <button className="underline hover:text-ink">Don&apos;t need it after all (move to Probably have already)</button>
             </form>
           )}
         </div>
@@ -232,12 +219,4 @@ function ItemRow({
       )}
     </li>
   );
-}
-
-// "(have light soy sauce)" when a more specific staple covers a general ingredient.
-function CoveredBy({ name, stocked, have }: { name: string; stocked: StapleIndex; have: boolean }) {
-  const staple = matchStaple(name, stocked);
-  if (have && !staple) return <span className="ml-1 text-xs text-muted">(have it this time)</span>;
-  if (!staple || staple === name) return null;
-  return <span className="ml-1 text-xs text-muted">(have {staple})</span>;
 }

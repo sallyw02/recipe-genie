@@ -5,7 +5,6 @@ import { sql } from "./db";
 import { todayISO } from "./dates";
 import { aggregateIngredients, AISLES, type AggregateInput, type Aisle } from "./ingredients";
 import { requireUser, requireUserId } from "./session";
-import type { Staple } from "./staples";
 
 // Without connection() these reads would run once at build time and be baked into the
 // prerendered page. Every read of private data is limited to the signed-in user.
@@ -187,45 +186,23 @@ export async function plannedIngredientInputs(start: string, end: string): Promi
     JOIN recipe_ingredients i ON i.recipe_id = r.id
     WHERE m.user_id = ${userId} AND m.date BETWEEN ${start} AND ${end}
     ORDER BY m.date, m.id, i.position`;
-  const planned: AggregateInput[] = rows.map((r) => ({
+  return rows.map((r) => ({
     name: r.name,
     quantity: r.quantity,
     unit: r.unit,
     source: r.title,
     factor: r.servings && r.recipe_servings ? r.servings / r.recipe_servings : 1,
   }));
-  // Staples marked as running low go on every new list.
-  const low = await sql<{ name: string }[]>`SELECT name FROM staples WHERE user_id = ${userId} AND low = 1 ORDER BY id`;
-  return [...planned, ...low.map((s) => ({ name: s.name, quantity: null, unit: null, source: "running low" }))];
-}
-
-async function readStaples(userId: string): Promise<Staple[]> {
-  const rows = await sql<{ id: number; name: string; low: number }[]>`
-    SELECT id, name, low FROM staples WHERE user_id = ${userId} ORDER BY name COLLATE "C"`;
-  const covers = await sql<{ staple_id: number; name: string }[]>`
-    SELECT c.staple_id, c.name FROM staple_covers c JOIN staples s ON s.id = c.staple_id
-    WHERE s.user_id = ${userId} ORDER BY c.name COLLATE "C"`;
-  return rows.map((r) => ({
-    ...r,
-    low: r.low === 1,
-    covers: covers.filter((c) => c.staple_id === r.id).map((c) => c.name),
-  }));
-}
-
-export async function getStaples(): Promise<Staple[]> {
-  await connection();
-  return await readStaples(await requireUserId());
 }
 
 export async function getPlannedShopping(start: string, end: string) {
   await connection();
   const userId = await requireUserId();
   const items = aggregateIngredients(await plannedIngredientInputs(start, end));
-  const staples = await readStaples(userId);
   const [meals] = await sql<{ total: number; with_recipe: number }[]>`
     SELECT COUNT(*)::int AS total, COUNT(recipe_id)::int AS with_recipe FROM meal_plan
     WHERE user_id = ${userId} AND date BETWEEN ${start} AND ${end}`;
-  return { items, meals, staples };
+  return { items, meals };
 }
 
 // ---------- Shopping lists ----------
@@ -281,7 +258,7 @@ export async function getShoppingList(id: number) {
   if (!isRowId(id)) return null;
   const userId = await requireUserId();
   const [list] = await sql<ShoppingList[]>`SELECT * FROM shopping_lists WHERE id = ${id} AND user_id = ${userId}`;
-  return list ? { ...list, items: await itemsFor(list.id), staples: await readStaples(userId) } : null;
+  return list ? { ...list, items: await itemsFor(list.id) } : null;
 }
 
 export async function getDashboard(today: string, weekEnd: string) {

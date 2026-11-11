@@ -1,54 +1,43 @@
 "use client";
 
-import { startTransition, useEffect, useState } from "react";
-import {
-  alwaysHaveFromPreview,
-  coverFromPreview,
-  createListFromPlan,
-  undoPreviewChange,
-  type PreviewChange,
-} from "@/lib/actions";
+import { useEffect, useState } from "react";
+import { createListFromPlan } from "@/lib/actions";
 import { AISLES, type AggregatedItem } from "@/lib/ingredients";
-import { matchStaple, nearStaple, stockedIndex, type Staple } from "@/lib/staples";
+import { isFolded, isStaple } from "@/lib/staples";
 
 // One step in the preview's undo history.
-type Step = { label: string } & ({ kind: "have"; name: string } | { kind: "saved"; change: PreviewChange });
+type Step = { label: string; kind: "have" | "addBack"; name: string };
 
-// The aggregated list for a date range, before it's saved. "Have it" leaves an item off
-// this one list; "Always have" makes it a staple so it's left off every list.
+// The aggregated list for a date range, before it's saved. Pantry staples start folded
+// at the bottom. "Have it" folds an item away and "Add back" brings one back, both for
+// this list only.
 export function PlanPreview({
   items,
-  staples,
   start,
   end,
   summary,
 }: {
   items: AggregatedItem[];
-  staples: Staple[];
   start: string;
   end: string;
   summary: string;
 }) {
   const [have, setHave] = useState<Set<string>>(new Set());
-  const [asking, setAsking] = useState<string | null>(null);
+  const [addedBack, setAddedBack] = useState<Set<string>>(new Set());
   const [history, setHistory] = useState<Step[]>([]);
-  const index = stockedIndex(staples);
   const last = history[history.length - 1];
 
-  const record = (step: Step) => setHistory((h) => [...h, step]);
+  const without = (set: Set<string>, name: string) => {
+    const next = new Set(set);
+    next.delete(name);
+    return next;
+  };
 
   function undoLast() {
     if (!last) return;
     setHistory((h) => h.slice(0, -1));
-    if (last.kind === "have") {
-      setHave((prev) => {
-        const next = new Set(prev);
-        next.delete(last.name);
-        return next;
-      });
-    } else {
-      startTransition(() => undoPreviewChange(last.change));
-    }
+    if (last.kind === "have") setHave((prev) => without(prev, last.name));
+    else setAddedBack((prev) => without(prev, last.name));
   }
 
   // Cmd+Z / Ctrl+Z undoes the latest change, unless you're typing in a field.
@@ -64,26 +53,28 @@ export function PlanPreview({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  function saveChange(label: string, call: () => Promise<PreviewChange | null>) {
-    startTransition(async () => {
-      const change = await call();
-      if (change) record({ kind: "saved", change, label });
-    });
-  }
-
-  const covered = items.filter((i) => matchStaple(i.name, index));
-  const skipped = items.filter((i) => have.has(i.name) && !matchStaple(i.name, index));
-  const toBuy = items.filter((i) => !have.has(i.name) && !matchStaple(i.name, index));
+  // The same rule as a saved list: "Have it" folds an item, and so does a staple you didn't add back.
+  const foldsAway = (i: AggregatedItem) =>
+    isFolded({ name: i.name, checked: false, have: have.has(i.name), keep: addedBack.has(i.name) });
+  const foldedItems = items.filter(foldsAway);
+  const toBuy = items.filter((i) => !foldsAway(i));
+  const keptStaples = toBuy.filter((i) => isStaple(i.name));
+  const folded = foldedItems.length;
   const grouped = AISLES.map((a) => ({ aisle: a, items: toBuy.filter((i) => i.aisle === a) })).filter((g) => g.items.length);
 
-  const haveIt = (name: string, label = `Marked ${name} as “have it”`) => {
+  const haveIt = (name: string) => {
     setHave(new Set(have).add(name));
-    record({ kind: "have", name, label });
+    setHistory((h) => [...h, { kind: "have", name, label: `Marked ${name} as “have it”` }]);
   };
-  const undo = (name: string) => {
-    const next = new Set(have);
-    next.delete(name);
-    setHave(next);
+  const addBack = (name: string) => {
+    if (have.has(name)) {
+      // Same as undoing that "Have it".
+      setHave(without(have, name));
+      setHistory((h) => h.filter((s) => !(s.kind === "have" && s.name === name)));
+    } else {
+      setAddedBack(new Set(addedBack).add(name));
+      setHistory((h) => [...h, { kind: "addBack", name, label: `Added ${name} back to this list` }]);
+    }
   };
 
   return (
@@ -91,20 +82,25 @@ export function PlanPreview({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">
           {summary} · {toBuy.length} items to buy
-          {covered.length + skipped.length > 0 && ` · ${covered.length + skipped.length} you already have`}
+          {folded > 0 && ` · ${folded} you probably have`}
         </p>
         <form action={createListFromPlan}>
           <input type="hidden" name="start" value={start} />
           <input type="hidden" name="end" value={end} />
-          {skipped.map((i) => (
-            <input key={i.key} type="hidden" name="have" value={i.name} />
+          {foldedItems
+            .filter((i) => have.has(i.name))
+            .map((i) => (
+              <input key={i.key} type="hidden" name="have" value={i.name} />
+            ))}
+          {keptStaples.map((i) => (
+            <input key={i.key} type="hidden" name="keep" value={i.name} />
           ))}
           <button className="btn btn-primary">Save as shopping list</button>
         </form>
       </div>
 
       <p className="text-xs text-muted">
-        Already have something? “Have it” leaves it off this list only. “Always have” adds it to your Profile staples.
+        Already have something? “Have it” leaves it off this list only.
       </p>
 
       <div className="columns-1 gap-4 md:columns-2 lg:columns-3">
@@ -112,100 +108,52 @@ export function PlanPreview({
           <div key={aisle} className="mb-4 break-inside-avoid">
             <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{aisle}</h3>
             <ul className="text-sm">
-              {group.map((i) => {
-                const near = nearStaple(i.name, index);
-                return (
-                  <li key={i.key} className="border-b border-line py-1.5">
-                    <div className="flex justify-between gap-3">
-                      <span className="min-w-0">
-                        {i.name}
-                        <span className="block text-xs text-muted">{i.sources.join(", ")}</span>
-                      </span>
-                      <span className="shrink-0 font-medium text-accent">{i.display}</span>
-                    </div>
-                    {asking === i.name && near ? (
-                      <div className="mt-1.5 rounded-lg bg-surface-2 p-2 text-xs">
-                        <p className="mb-1.5">
-                          Does your <b>{near}</b> cover <b>{i.name}</b>?
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-primary"
-                            onClick={() => {
-                              saveChange(`Your ${near} now covers ${i.name}`, () => coverFromPreview(near, i.name));
-                              setAsking(null);
-                            }}
-                          >
-                            Always
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => {
-                              haveIt(i.name);
-                              setAsking(null);
-                            }}
-                          >
-                            Just this time
-                          </button>
-                          <button type="button" className="btn btn-sm" onClick={() => setAsking(null)}>
-                            Cancel
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="mt-1 flex gap-1.5">
-                        <button
-                          type="button"
-                          className="rounded-full border border-line px-2 py-0.5 text-[11px] font-medium hover:bg-surface-2"
-                          onClick={() => (near ? setAsking(i.name) : haveIt(i.name))}
-                        >
-                          Have it
-                        </button>
-                        <button
-                          type="button"
-                          className="rounded-full px-2 py-0.5 text-[11px] text-muted hover:bg-surface-2 hover:text-ink"
-                          onClick={() => saveChange(`Added ${i.name} to staples`, () => alwaysHaveFromPreview(i.name))}
-                        >
-                          Always have
-                        </button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
+              {group.map((i) => (
+                <li key={i.key} className="border-b border-line py-1.5">
+                  <div className="flex justify-between gap-3">
+                    <span className="min-w-0">
+                      {i.name}
+                      <span className="block text-xs text-muted">{i.sources.join(", ")}</span>
+                    </span>
+                    <span className="shrink-0 font-medium text-accent">{i.display}</span>
+                  </div>
+                  <div className="mt-1 flex gap-1.5">
+                    <button
+                      type="button"
+                      className="rounded-full border border-line px-2 py-0.5 text-[11px] font-medium hover:bg-surface-2"
+                      onClick={() => haveIt(i.name)}
+                    >
+                      Have it
+                    </button>
+                  </div>
+                </li>
+              ))}
             </ul>
           </div>
         ))}
       </div>
 
-      {covered.length + skipped.length > 0 && (
+      {folded > 0 && (
         <details className="rounded-lg border border-line p-3 text-sm">
           <summary className="cursor-pointer">
-            <span className="font-medium">Already have ({covered.length + skipped.length})</span>
-            <span className="text-muted">: {[...skipped, ...covered].map((i) => i.name).join(", ")}</span>
+            <span className="font-medium">Probably have already ({folded})</span>
+            <span className="text-muted">: {foldedItems.map((i) => i.name).join(", ")}</span>
           </summary>
-          <p className="mt-2 text-xs text-muted">These go in the folded section of the saved list, where “Need it” brings one back.</p>
+          <p className="mt-2 text-xs text-muted">
+            Pantry staples most kitchens have, and things you marked “Have it”. “Add back” puts one back on this list.
+          </p>
           <ul className="mt-2 divide-y divide-line">
-            {skipped.map((i) => (
+            {foldedItems.map((i) => (
               <li key={i.key} className="flex items-center justify-between gap-3 py-1.5">
-                <span>
-                  {i.name} <span className="text-xs text-muted">(this list only)</span>
+                <span className="min-w-0">
+                  {i.name} <span className="text-xs text-muted">{have.has(i.name) ? "(have it this time)" : i.display}</span>
+                  <span className="block text-xs text-muted">{i.sources.join(", ")}</span>
                 </span>
-                <button type="button" className="btn btn-sm" onClick={() => undo(i.name)}>
-                  Undo
+                <button type="button" className="btn btn-sm shrink-0" onClick={() => addBack(i.name)}>
+                  Add back
                 </button>
               </li>
             ))}
-            {covered.map((i) => {
-              const staple = matchStaple(i.name, index);
-              return (
-                <li key={i.key} className="py-1.5">
-                  {i.name} <span className="text-xs text-muted">(staple{staple !== i.name ? `: ${staple}` : ""})</span>
-                </li>
-              );
-            })}
           </ul>
         </details>
       )}
