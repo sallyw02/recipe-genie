@@ -10,9 +10,9 @@ Until now each account kept its own staples on the Profile page. Making that wor
 
 ## Decision
 
-Staples are a fixed, built-in list of shelf-stable pantry items in `src/lib/staples.ts`, the same for every account. It includes English and Chinese names for each item. A shopping item folds into "Probably have already" only when its normalized name is on that list exactly. There is no partial or close matching.
+Staples are a fixed, built-in list of shelf-stable pantry items in `src/lib/staples.ts`, the same for every account. It includes common English names and, for many items, their Chinese names. A shopping item folds into "Probably have already" only when its normalized name is on that list exactly. There is no partial or close matching.
 
-Fresh items that run out every week, such as eggs, milk, butter and garlic, are left off so they are not forgotten.
+Fresh items that run out every week, such as eggs, milk, butter, garlic, ginger and onions, are left off so they are not forgotten.
 
 On the shopping preview and the saved list, "Add back" puts a folded item back on that one list. Nothing is remembered between lists.
 

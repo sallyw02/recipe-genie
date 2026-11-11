@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createListFromPlan } from "@/lib/actions";
 import { AISLES, type AggregatedItem } from "@/lib/ingredients";
-import { isStaple } from "@/lib/staples";
+import { isFolded, isStaple } from "@/lib/staples";
 
 // One step in the preview's undo history.
 type Step = { label: string; kind: "have" | "addBack"; name: string };
@@ -53,12 +53,13 @@ export function PlanPreview({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const isFoldedStaple = (name: string) => isStaple(name) && !addedBack.has(name);
-  const staples = items.filter((i) => isFoldedStaple(i.name));
-  const skipped = items.filter((i) => have.has(i.name) && !isFoldedStaple(i.name));
-  const toBuy = items.filter((i) => !have.has(i.name) && !isFoldedStaple(i.name));
+  // The same rule as a saved list: "Have it" folds an item, and so does a staple you didn't add back.
+  const foldsAway = (i: AggregatedItem) =>
+    isFolded({ name: i.name, checked: false, have: have.has(i.name), keep: addedBack.has(i.name) });
+  const foldedItems = items.filter(foldsAway);
+  const toBuy = items.filter((i) => !foldsAway(i));
   const keptStaples = toBuy.filter((i) => isStaple(i.name));
-  const folded = skipped.length + staples.length;
+  const folded = foldedItems.length;
   const grouped = AISLES.map((a) => ({ aisle: a, items: toBuy.filter((i) => i.aisle === a) })).filter((g) => g.items.length);
 
   const haveIt = (name: string) => {
@@ -86,9 +87,11 @@ export function PlanPreview({
         <form action={createListFromPlan}>
           <input type="hidden" name="start" value={start} />
           <input type="hidden" name="end" value={end} />
-          {skipped.map((i) => (
-            <input key={i.key} type="hidden" name="have" value={i.name} />
-          ))}
+          {foldedItems
+            .filter((i) => have.has(i.name))
+            .map((i) => (
+              <input key={i.key} type="hidden" name="have" value={i.name} />
+            ))}
           {keptStaples.map((i) => (
             <input key={i.key} type="hidden" name="keep" value={i.name} />
           ))}
@@ -134,13 +137,13 @@ export function PlanPreview({
         <details className="rounded-lg border border-line p-3 text-sm">
           <summary className="cursor-pointer">
             <span className="font-medium">Probably have already ({folded})</span>
-            <span className="text-muted">: {[...skipped, ...staples].map((i) => i.name).join(", ")}</span>
+            <span className="text-muted">: {foldedItems.map((i) => i.name).join(", ")}</span>
           </summary>
           <p className="mt-2 text-xs text-muted">
             Pantry staples most kitchens have, and things you marked “Have it”. “Add back” puts one back on this list.
           </p>
           <ul className="mt-2 divide-y divide-line">
-            {[...skipped, ...staples].map((i) => (
+            {foldedItems.map((i) => (
               <li key={i.key} className="flex items-center justify-between gap-3 py-1.5">
                 <span className="min-w-0">
                   {i.name} <span className="text-xs text-muted">{have.has(i.name) ? "(have it this time)" : i.display}</span>

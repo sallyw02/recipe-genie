@@ -3,7 +3,7 @@ import { isFolded, isStaple } from "./staples";
 
 describe("staples", () => {
   it("knows common pantry items in English and Chinese", () => {
-    for (const name of ["salt", "Sea Salt", "black peppercorns", "chili flakes", "olive oil", "water", "盐", "生抽", "黑胡椒粒"]) {
+    for (const name of ["salt", "Sea Salt", "black peppercorns", "pepper", "chili flakes", "olive oil", "water", "盐", "生抽", "黑胡椒粒"]) {
       expect(isStaple(name)).toBe(true);
     }
   });

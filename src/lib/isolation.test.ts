@@ -170,6 +170,19 @@ describe("private data", () => {
     expect(items.find((i) => i.name === "onion")).toMatchObject({ keep: false, have: false });
   });
 
+  it("keeps staples you type or edit into a list on that list", async () => {
+    session.userId = ALICE;
+    const [newest] = await data.listShoppingLists();
+    await actions.addItemToList(form({ list_id: newest.id, text: "1 bottle soy sauce" }));
+    const before = (await data.getShoppingList(newest.id))?.items ?? [];
+    expect(before.find((i) => i.name === "soy sauce")).toMatchObject({ keep: true });
+
+    const onion = before.find((i) => i.name === "onion")!;
+    await actions.updateItem(form({ list_id: newest.id, item_id: onion.id, text: "1 cup water" }));
+    const after = (await data.getShoppingList(newest.id))?.items ?? [];
+    expect(after.find((i) => i.id === onion.id)).toMatchObject({ name: "water", keep: true });
+  });
+
   it("deletes a user's rows along with their account", async () => {
     session.userId = BEN;
     await actions.createListFromPlan(form({ start: DATE, end: DATE })).catch(ignoreRedirect);

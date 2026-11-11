@@ -2,14 +2,15 @@
 // that match one fold into a "Probably have already" section at the bottom of the
 // preview and the saved list, where "Add back" puts one back on that list only.
 // The list is the same for everyone. Fresh things that run out every week, like
-// eggs, milk, butter and garlic, are left off on purpose so they aren't forgotten.
+// eggs, milk, butter, garlic, ginger and onions, are left off on purpose so they
+// aren't forgotten.
 
 import { normalizeName } from "./ingredients";
 
 const STAPLE_NAMES = [
   // Salt and pepper
   "salt", "sea salt", "kosher salt", "fine salt", "table salt", "coarse salt", "flaky salt", "flaky sea salt",
-  "sea salt flakes", "iodized salt", "black pepper", "ground black pepper", "cracked black pepper",
+  "sea salt flakes", "iodized salt", "pepper", "black pepper", "ground black pepper", "cracked black pepper",
   "black peppercorns", "white pepper", "ground white pepper",
   "盐", "黑胡椒", "黑胡椒粒", "黑胡椒碎", "胡椒粉", "白胡椒粉",
   // Sugar and sweeteners

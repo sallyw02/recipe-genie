@@ -356,7 +356,15 @@ export async function addItemToList(fd: FormData) {
   const text = str(fd, "text", 200);
   if (!listId || !text) return;
   const inputs = parseIngredientBlock(text).map((p) => ({ name: p.name, quantity: p.quantity, unit: p.unit, sources: [] }));
-  await sql.begin((tx) => mergeIntoList(tx, listId, userId, inputs));
+  // Something you typed yourself stays on the list, even a pantry staple like soy sauce.
+  const names = inputs.map((i) => normalizeName(i.name)).filter(Boolean);
+  await sql.begin(async (tx) => {
+    await mergeIntoList(tx, listId, userId, inputs);
+    if (names.length) {
+      await tx`UPDATE shopping_items SET keep = 1
+                WHERE ${inOwnList(listId, userId)} AND checked = 0 AND name IN ${tx(names)}`;
+    }
+  });
   refresh();
 }
 
@@ -371,7 +379,8 @@ export async function setItemChecked(fd: FormData) {
 }
 
 // Rewrites one line, e.g. "2 cans chickpeas" in place of "1 can black beans".
-// Where it came from and whether it's ticked are kept.
+// Where it came from and whether it's ticked are kept. An edited line stays on the
+// list even if it now names a pantry staple.
 export async function updateItem(fd: FormData) {
   const userId = await requireUserId();
   const listId = int(fd, "list_id");
@@ -380,7 +389,7 @@ export async function updateItem(fd: FormData) {
   if (!listId || !itemId || !text) return;
   const p = parseIngredientLine(text);
   const aisle = p.unit && ["can", "jar", "bottle"].includes(p.unit) ? "Pantry" : classifyAisle(p.name);
-  await sql`UPDATE shopping_items SET name = ${normalizeName(p.name)}, quantity = ${p.quantity}, unit = ${p.unit}, aisle = ${aisle}
+  await sql`UPDATE shopping_items SET name = ${normalizeName(p.name)}, quantity = ${p.quantity}, unit = ${p.unit}, aisle = ${aisle}, keep = 1
             WHERE id = ${itemId} AND ${inOwnList(listId, userId)}`;
   refresh();
 }
