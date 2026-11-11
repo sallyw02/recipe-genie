@@ -240,11 +240,11 @@ export async function organizeRecipe(fd: FormData): Promise<OrganizeResult> {
   }
 
   if (!aiConfigured()) return { fallback: "AI import isn't set up yet, so the text was sorted by headings instead." };
-  if (!(await takeAiImport(userId))) {
-    return { fallback: `You've organized ${DAILY_AI_IMPORTS} recipes with AI today, so this one was sorted by headings instead.` };
-  }
 
   try {
+    if (!(await takeAiImport(userId))) {
+      return { fallback: `You've organized ${DAILY_AI_IMPORTS} recipes with AI today, so this one was sorted by headings instead.` };
+    }
     const recipe = await organizeRecipeText(text);
     if (recipe) return { recipe };
     return { fallback: "AI couldn't find a recipe in that text, so it was sorted by headings instead." };

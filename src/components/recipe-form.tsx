@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useState, useTransition } from "react";
 import { organizeRecipe, saveRecipe, type FormState } from "@/lib/actions";
-import { DAILY_AI_IMPORTS, MAX_PASTE_CHARS, type OrganizedRecipe } from "@/lib/recipe-ai";
+import { DAILY_AI_IMPORTS, type OrganizedRecipe } from "@/lib/recipe-ai";
 import { CATEGORIES, COMMON_CUISINES, SOURCE_TYPES } from "@/lib/constants";
 import { formatQuantity, parseIngredientBlock } from "@/lib/ingredients";
 import { splitRecipeText } from "@/lib/recipe-text";
@@ -48,37 +48,47 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
   const [organizing, startOrganizing] = useTransition();
   const [fillNotice, setFillNotice] = useState("");
 
-  function fill(r: Partial<OrganizedRecipe> & Pick<OrganizedRecipe, "title" | "ingredients" | "steps" | "notes">) {
-    setV({
-      ...v,
-      title: v.title || r.title,
-      description: v.description || r.description || "",
-      ingredients: [v.ingredients, ...r.ingredients].filter(Boolean).join("\n"),
-      instructions: [v.instructions, ...r.steps].filter(Boolean).join("\n"),
-      notes: [v.notes, ...r.notes].filter(Boolean).join("\n"),
-      servings: v.servings ?? r.servings ?? null,
-      prep_minutes: v.prep_minutes ?? r.prepMinutes ?? null,
-      cook_minutes: v.cook_minutes ?? r.cookMinutes ?? null,
-    });
-    setPaste("");
+  // Builds on the latest form values, since an AI reply can arrive after the person kept typing.
+  function fill(
+    text: string,
+    r: Partial<OrganizedRecipe> & Pick<OrganizedRecipe, "title" | "ingredients" | "steps" | "notes">,
+  ) {
+    setV((cur) => ({
+      ...cur,
+      title: cur.title || r.title,
+      description: cur.description || r.description || "",
+      ingredients: [cur.ingredients, ...r.ingredients].filter(Boolean).join("\n"),
+      instructions: [cur.instructions, ...r.steps].filter(Boolean).join("\n"),
+      notes: [cur.notes, ...r.notes].filter(Boolean).join("\n"),
+      servings: cur.servings ?? r.servings ?? null,
+      prep_minutes: cur.prep_minutes ?? r.prepMinutes ?? null,
+      cook_minutes: cur.cook_minutes ?? r.cookMinutes ?? null,
+    }));
+    setPaste((p) => (p === text ? "" : p));
   }
 
   function quickFill() {
     setFillNotice("");
-    fill(splitRecipeText(paste));
+    fill(paste, splitRecipeText(paste));
   }
 
   function organizeWithAi() {
+    const text = paste;
     const fd = new FormData();
-    fd.set("text", paste);
+    fd.set("text", text);
     setFillNotice("");
     startOrganizing(async () => {
-      const res = await organizeRecipe(fd);
+      let res: Awaited<ReturnType<typeof organizeRecipe>>;
+      try {
+        res = await organizeRecipe(fd);
+      } catch {
+        res = { fallback: "AI import isn't working right now, so the text was sorted by headings instead." };
+      }
       if (res.recipe) {
-        fill(res.recipe);
+        fill(text, res.recipe);
         setFillNotice("Filled in by AI. Check it over before you save.");
       } else if (res.fallback) {
-        fill(splitRecipeText(paste));
+        fill(text, splitRecipeText(text));
         setFillNotice(res.fallback);
       } else {
         setFillNotice(res.error ?? "Something went wrong. Try again.");
@@ -100,7 +110,7 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
               format into ingredients and steps. “Sort by headings” uses headings like “Ingredients” / “食材” and
               “Method” / “做法” instead. You can tidy up after either one.
             </p>
-            <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} maxLength={MAX_PASTE_CHARS} className="input mt-3 font-mono text-xs" placeholder={"Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic\nMethod:\n1. Boil noodles…"} />
+            <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="input mt-3 font-mono text-xs" placeholder={"Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic\nMethod:\n1. Boil noodles…"} />
             <div className="mt-2 flex flex-wrap gap-2">
               <button type="button" onClick={organizeWithAi} disabled={!paste.trim() || organizing} className="btn btn-primary">
                 {organizing ? "Organizing…" : "Organize with AI"}

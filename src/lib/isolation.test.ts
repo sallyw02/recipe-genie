@@ -26,11 +26,14 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({ has: () => session.resetLink, delete: () => {} }),
 }));
-const ai = vi.hoisted(() => ({ configured: true }));
+const ai = vi.hoisted(() => ({ configured: true, fail: false }));
 const ORGANIZED = { title: "Soup", description: "", ingredients: ["2 carrots"], steps: ["Simmer"], notes: [], servings: null, prepMinutes: null, cookMinutes: null };
 vi.mock("./ai", () => ({
   aiConfigured: () => ai.configured,
-  organizeRecipeText: async () => ORGANIZED,
+  organizeRecipeText: async () => {
+    if (ai.fail) throw new Error("overloaded");
+    return ORGANIZED;
+  },
 }));
 vi.mock("./supabase", () => ({ supabaseServer: async () => ({ auth: { updateUser: session.updateUser } }) }));
 vi.mock("./session", () => ({
@@ -209,6 +212,15 @@ describe("private data", () => {
     expect(await actions.organizeRecipe(form({ text: "Soup" }))).toMatchObject({ fallback: expect.stringContaining("isn't set up") });
     ai.configured = true;
     expect(await sql`SELECT count FROM ai_import_usage WHERE user_id = ${BEN}`).toEqual([{ count: 1 }]);
+  });
+
+  it("falls back to headings when the AI call fails", async () => {
+    session.userId = BEN;
+    ai.fail = true;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await actions.organizeRecipe(form({ text: "Soup" }))).toMatchObject({ fallback: expect.stringContaining("isn't working") });
+    error.mockRestore();
+    ai.fail = false;
   });
 
   it("deletes a user's rows along with their account", async () => {
