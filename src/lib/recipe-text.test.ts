@@ -67,6 +67,11 @@ describe("extractLink", () => {
     expect(extractLink("链接：https://www.example.com/a，快去看").link).toBe("https://www.example.com/a");
   });
 
+  it("keeps brackets that belong to the link and drops ones that don't", () => {
+    expect(extractLink("See https://en.wikipedia.org/wiki/Pho_(soup).").link).toBe("https://en.wikipedia.org/wiki/Pho_(soup)");
+    expect(extractLink("(from https://www.example.com/pie)").link).toBe("https://www.example.com/pie");
+  });
+
   it("returns the text unchanged when there is no link", () => {
     expect(extractLink("2 cups flour\n1 tsp salt")).toEqual({ link: "", text: "2 cups flour\n1 tsp salt" });
   });

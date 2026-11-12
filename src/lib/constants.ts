@@ -35,6 +35,14 @@ export function sourceLink(url: string | null | undefined): string {
   return url && /^https?:\/\//i.test(url.trim()) ? url.trim() : "";
 }
 
+// The Source to show after the link changes. It follows the link only while Source is still
+// the default or was guessed from the old link, so a Source picked by hand is kept.
+export function sourceTypeForLink(current: string, oldUrl: string, newUrl: string): string {
+  const guess = guessSourceType(newUrl.trim());
+  const followsLink = current === "manual" || current === guessSourceType(oldUrl.trim());
+  return followsLink && guess !== "manual" ? guess : current;
+}
+
 export function guessSourceType(url: string): string {
   let host = "";
   try {

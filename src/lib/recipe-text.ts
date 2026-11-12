@@ -91,6 +91,8 @@ const LINK = /https?:\/\/[^\s<>"'，。！？、）】]+/i;
 export function extractLink(text: string): { link: string; text: string } {
   const match = text.match(LINK);
   if (!match) return { link: "", text };
-  const link = match[0].replace(/[.,;:!?)\]]+$/, "");
+  let link = match[0].replace(/[.,;:!?\]]+$/, "");
+  // A closing bracket ends the link only when the link has no matching opening one, as in "(see https://…)".
+  while (link.endsWith(")") && link.split("(").length < link.split(")").length) link = link.slice(0, -1).replace(/[.,;:!?\]]+$/, "");
   return { link, text: text.replace(link, "").replace(/[ \t]+$/gm, "").trim() };
 }

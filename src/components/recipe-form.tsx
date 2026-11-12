@@ -3,7 +3,7 @@
 import { useActionState, useMemo, useState, useTransition } from "react";
 import { organizeRecipe, type OrganizeResult, saveRecipe, type FormState } from "@/lib/actions";
 import { DAILY_AI_IMPORTS, type OrganizedRecipe, recipeTextForAi } from "@/lib/recipe-ai";
-import { CATEGORIES, COMMON_CUISINES, guessSourceType, SOURCE_TYPES } from "@/lib/constants";
+import { CATEGORIES, COMMON_CUISINES, guessSourceType, SOURCE_TYPES, sourceTypeForLink } from "@/lib/constants";
 import { formatQuantity, parseIngredientBlock } from "@/lib/ingredients";
 import { extractLink, splitRecipeText } from "@/lib/recipe-text";
 
@@ -37,10 +37,10 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
   const [paste, setPaste] = useState("");
   const set = (k: keyof RecipeFormValues) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
 
-  // Setting the link also sets the source, so a RedNote link shows as "From RedNote".
+  // Setting the link also sets the source, so a RedNote link is saved as RedNote.
   const setLink = (e: { target: { value: string } }) => {
     const url = e.target.value;
-    setV((cur) => ({ ...cur, source_url: url, source_type: url.trim() ? guessSourceType(url.trim()) : cur.source_type }));
+    setV((cur) => ({ ...cur, source_url: url, source_type: sourceTypeForLink(cur.source_type, cur.source_url, url) }));
   };
 
   const setNumber = (k: "servings" | "prep_minutes" | "cook_minutes") => (e: { target: { value: string } }) => {

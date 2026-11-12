@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanText, isRowId, likePattern, sourceLink, storableInt } from "./constants";
+import { cleanText, isRowId, likePattern, sourceLink, sourceTypeForLink, storableInt } from "./constants";
 
 describe("isRowId", () => {
   it("accepts IDs Postgres can store", () => {
@@ -63,3 +63,18 @@ describe("sourceLink", () => {
   });
 });
 
+
+describe("sourceTypeForLink", () => {
+  it("follows the link while Source is the default or was guessed", () => {
+    expect(sourceTypeForLink("manual", "", "http://xhslink.com/o/AbC123")).toBe("rednote");
+    expect(sourceTypeForLink("web", "https://www.example.com/a", "http://xhslink.com/o/AbC123")).toBe("rednote");
+  });
+
+  it("keeps a Source picked by hand", () => {
+    expect(sourceTypeForLink("pdf", "", "https://www.example.com/pie")).toBe("pdf");
+  });
+
+  it("ignores a link that is only partly typed", () => {
+    expect(sourceTypeForLink("rednote", "http://xhslink.com/o/AbC123", "h")).toBe("rednote");
+  });
+});
