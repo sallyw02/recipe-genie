@@ -1,4 +1,4 @@
-// What the "Organize with AI" import asks of the model, and how its reply is checked
+// What "Fill in recipe" and "Reorganize with AI" ask of the model, and how its reply is checked
 // before it fills the recipe form. The API call itself lives in ai.ts.
 
 import { CATEGORIES, type Category, cleanText, type Cuisine, CUISINES } from "./constants";

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { MAX_AI_CHARS } from "./recipe-ai";
-import { draftForStorage, durationMinutes, extractRecipeFromHtml, pageText, websiteTextForAi } from "./recipe-import";
+import {
+  draftAsOrganized,
+  draftForStorage,
+  durationMinutes,
+  extractRecipeFromHtml,
+  pageText,
+  websiteTextForAi,
+} from "./recipe-import";
 
 const page = (json: unknown) =>
   `<html><head><script type="application/ld+json">${JSON.stringify(json)}</script></head></html>`;
@@ -106,9 +113,9 @@ describe("draftForStorage", () => {
 });
 
 describe("pageText", () => {
-  it("keeps the words a reader sees and drops scripts, styles and tags", () => {
+  it("keeps the recipe's words and drops scripts, styles, menus and tags", () => {
     const html = `<html><head><title>Pie &amp; mash</title><style>p{color:red}</style></head>
-      <body><script>track()</script><h1>Apple pie</h1><p>2 cups   flour</p><ul><li>3 apples</li></ul></body></html>`;
+      <body><header><nav><a>Home</a><a>Recipes</a></nav></header><script>track()</script><h1>Apple pie</h1><p>2 cups   flour</p><ul><li>3 apples</li></ul><aside>Popular posts</aside><footer>© Example</footer></body></html>`;
     expect(pageText(html)).toBe("Pie & mash\nApple pie\n2 cups flour\n3 apples");
   });
 });
@@ -136,5 +143,31 @@ describe("websiteTextForAi", () => {
     const text = websiteTextForAi(html, extractRecipeFromHtml(html));
     expect(text.startsWith("word word")).toBe(true);
     expect(text.length).toBe(MAX_AI_CHARS);
+  });
+});
+
+describe("draftAsOrganized", () => {
+  it("gives the rules' reading the AI's shape, keeping only a listed cuisine", () => {
+    const html = page({
+      "@type": "Recipe",
+      name: "Pad thai",
+      recipeIngredient: ["200 g rice noodles"],
+      recipeInstructions: ["Soak the noodles"],
+      recipeYield: "2",
+      recipeCuisine: "thai",
+      recipeCategory: "Main course",
+    });
+    expect(draftAsOrganized(extractRecipeFromHtml(html).draft)).toEqual({
+      title: "Pad thai",
+      description: "",
+      ingredients: ["200 g rice noodles"],
+      steps: ["Soak the noodles"],
+      notes: [],
+      servings: 2,
+      prepMinutes: null,
+      cookMinutes: null,
+      category: "main",
+      cuisine: "Thai",
+    });
   });
 });

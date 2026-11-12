@@ -86,6 +86,11 @@ export function cuisineOf(value: string): Cuisine | "" {
   return CUISINES.find((c) => c.toLowerCase() === key) ?? "";
 }
 
+// The cuisine to save: a listed one, Other for anything else, or blank. Migration 0005 does the same.
+export function cuisineToSave(value: string): Cuisine | "" {
+  return value.trim() ? cuisineOf(value) || "Other" : "";
+}
+
 // IDs come from URLs and forms, and Postgres raises an error on anything outside its INTEGER range.
 export function isRowId(n: number): boolean {
   return Number.isInteger(n) && n > 0 && n <= 2147483647;

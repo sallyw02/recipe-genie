@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useMemo, useState, useTransition } from "react";
-import { organizeRecipe, type OrganizeResult, readRecipeLink, saveRecipe, type FormState } from "@/lib/actions";
+import { type LinkResult, organizeRecipe, type OrganizeResult, readRecipeLink, saveRecipe, type FormState } from "@/lib/actions";
 import { DAILY_AI_IMPORTS, type OrganizedRecipe, recipeTextForAi } from "@/lib/recipe-ai";
-import type { RecipeDraft } from "@/lib/recipe-import";
+import { draftAsOrganized } from "@/lib/recipe-import";
 import {
   CATEGORIES,
   cuisineOf,
@@ -41,21 +41,7 @@ export const EMPTY_RECIPE: RecipeFormValues = {
 
 type FillValues = Partial<OrganizedRecipe> & Pick<OrganizedRecipe, "title" | "ingredients" | "steps" | "notes">;
 
-// The rules' reading of a website, in the shape the AI returns, for when AI can't help.
-function draftValues(d: RecipeDraft): FillValues {
-  return {
-    title: d.title,
-    description: d.description,
-    ingredients: d.ingredients,
-    steps: d.instructions,
-    notes: [],
-    servings: d.servings,
-    prepMinutes: d.prepMinutes,
-    cookMinutes: d.cookMinutes,
-    category: d.category,
-    cuisine: cuisineOf(d.cuisine),
-  };
-}
+const COULD_NOT_OPEN = "Couldn't open that page. Try again, or copy the recipe's text into the copied text box.";
 
 export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveRecipe, {});
@@ -75,7 +61,7 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   };
 
   const parsed = useMemo(() => parseIngredientBlock(v.ingredients), [v.ingredients]);
-  // A cuisine saved before the list was fixed stays selectable, so editing doesn't lose it.
+  // A cuisine saved before the list was fixed stays shown until it is changed. Saving files it under Other.
   const cuisineOptions: string[] = v.cuisine && !cuisineOf(v.cuisine) ? [...CUISINES, v.cuisine] : [...CUISINES];
   // A new recipe shows the full form once it has been filled in, or the person chose a blank one.
   const [showForm, setShowForm] = useState(Boolean(initial.id));
@@ -155,9 +141,9 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
     startOrganizing(async () => {
       const fd = new FormData();
       fd.set("url", url);
-      const page = await readRecipeLink(fd).catch(() => ({ error: "Couldn't open that page. Try again." }) as const);
-      if (!("text" in page) || !page.text) {
-        setFillNotice(page.error ?? "Couldn't open that page. Try again.");
+      const page = await readRecipeLink(fd).catch((): LinkResult => ({ error: COULD_NOT_OPEN }));
+      if (!page.text) {
+        setFillNotice(page.error ?? COULD_NOT_OPEN);
         return;
       }
       const image = page.draft?.imageUrl ?? "";
@@ -166,10 +152,10 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
         fill("", res.recipe, image);
         setFillNotice("Filled in by AI from the website. Check it over before you save.");
       } else if (page.draft && page.rulesFound) {
-        fill("", draftValues(page.draft), image);
+        fill("", draftAsOrganized(page.draft), image);
         setFillNotice(`${res.fallback ?? res.error} The website's recipe data was used instead, so check it carefully.`);
       } else {
-        setFillNotice(`${res.fallback ?? res.error} Copy the recipe text from the page and paste it into the text box.`);
+        setFillNotice(`${res.fallback ?? res.error} Copy the recipe's text and paste it into the copied text box.`);
       }
     });
   }
@@ -204,6 +190,15 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
     });
   }
 
+  const canFill = !organizing && Boolean(paste.trim() || (v.source_url.trim() && !blockedLink));
+
+  // Enter in the link box fills the recipe, instead of submitting the form before it is filled.
+  function fillOnEnter(e: { key: string; preventDefault: () => void }) {
+    if (e.key !== "Enter" || v.id) return;
+    e.preventDefault();
+    if (canFill) fillRecipe();
+  }
+
   const canReorganize = Boolean(v.ingredients.trim() || v.instructions.trim() || v.description.trim());
 
   return (
@@ -221,7 +216,7 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
             </div>
             <div>
               <label className="label" htmlFor="source_url">Link to the recipe or post</label>
-              <input id="source_url" name="source_url" type="url" value={v.source_url} onChange={setLink} className="input" placeholder="https://www.example.com/best-banana-bread" />
+              <input id="source_url" name="source_url" type="url" value={v.source_url} onChange={setLink} onKeyDown={fillOnEnter} className="input" placeholder="https://www.example.com/best-banana-bread" />
               {blockedLink && !paste.trim() && !showForm && (
                 <p className="mt-1 text-xs text-accent" role="status">
                   RedNote and Instagram posts can&apos;t be opened by the app. Copy the post&apos;s text into the box
@@ -237,7 +232,7 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
               <button
                 type="button"
                 onClick={fillRecipe}
-                disabled={organizing || (!paste.trim() && (!v.source_url.trim() || blockedLink))}
+                disabled={!canFill}
                 className="btn btn-primary"
               >
                 {organizing ? "Filling in…" : "Fill in recipe"}

@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { aiConfigured, organizeRecipeText } from "./ai";
 import { isEmail, passwordProblem, RESET_COOKIE } from "./auth";
-import { CATEGORIES, cleanText, cuisineOf, guessSourceType, isRowId, MEAL_SLOTS, siteBlocksImport, SOURCE_TYPES } from "./constants";
+import { CATEGORIES, cleanText, cuisineToSave, guessSourceType, isRowId, MEAL_SLOTS, siteBlocksImport, SOURCE_TYPES } from "./constants";
 import { plannedIngredientInputs } from "./data";
 import { addDays, formatRange, isISODate } from "./dates";
 import { sql, type Transaction } from "./db";
@@ -138,7 +138,7 @@ export async function saveRecipe(_prev: FormState, fd: FormData): Promise<FormSt
     source_type: oneOf(str(fd, "source_type"), SOURCE_TYPES, sourceUrl ? guessSourceType(sourceUrl) : "manual"),
     source_url: sourceUrl,
     image_url: str(fd, "image_url", 2000),
-    cuisine: cuisineOf(str(fd, "cuisine", 60)),
+    cuisine: cuisineToSave(str(fd, "cuisine", 60)),
     category: oneOf(str(fd, "category"), CATEGORIES, ""),
     servings: int(fd, "servings"),
     prep_minutes: int(fd, "prep_minutes"),
@@ -169,7 +169,7 @@ export interface LinkResult {
   text?: string;
   // What the rules read from the page. Its photo is always used, and its recipe when AI can't help.
   draft?: RecipeDraft;
-  // Whether the rules found a recipe in the page, so the draft can stand in for AI.
+  // Whether the page publishes recipe data, so the rules' reading can stand in for AI.
   rulesFound?: boolean;
   // Why the page couldn't be used. The form asks for the copied text instead.
   error?: string;
@@ -199,7 +199,7 @@ export async function readRecipeLink(fd: FormData): Promise<LinkResult> {
   const result = extractRecipeFromHtml(html);
   const text = websiteTextForAi(html, result);
   if (!text) return { error: `No recipe found on that page. ${PASTE_INSTEAD}` };
-  return { text, draft: draftForStorage(result.draft), rulesFound: result.method !== "none" };
+  return { text, draft: draftForStorage(result.draft), rulesFound: result.method === "structured" };
 }
 
 export interface OrganizeResult {

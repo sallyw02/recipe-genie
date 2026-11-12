@@ -2,8 +2,8 @@
 // data as JSON-LD for search engines; we read that. Social posts usually don't,
 // so we fall back to the page's description text and split it heuristically.
 
-import { type Category, categoryLabel, cleanText, storableInt } from "./constants";
-import { MAX_AI_CHARS, recipeTextForAi } from "./recipe-ai";
+import { type Category, categoryLabel, cleanText, cuisineOf, storableInt } from "./constants";
+import { MAX_AI_CHARS, type OrganizedRecipe, recipeTextForAi } from "./recipe-ai";
 import { splitRecipeText } from "./recipe-text";
 
 export interface RecipeDraft {
@@ -239,12 +239,13 @@ export function draftForStorage(draft: RecipeDraft): RecipeDraft {
   };
 }
 
-// The page's readable text, without scripts, styles or tags, for when it has no recipe data.
+// The page's readable text, without scripts, styles, menus or tags, for when it has no recipe data.
+// Menus, footers and sidebars are dropped so the AI's character limit is spent on the recipe.
 export function pageText(html: string): string {
   return decodeEntities(
     html
       .replace(/<!--[\s\S]*?-->/g, " ")
-      .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<(script|style|noscript|svg|template|nav|footer|aside)\b[\s\S]*?<\/\1>/gi, " ")
       .replace(/<\/?(p|div|br|li|h[1-6]|tr|section|article|header|footer)\b[^>]*>/gi, "\n")
       .replace(/<[^>]+>/g, " "),
   )
@@ -273,4 +274,20 @@ export function websiteTextForAi(html: string, result: ExtractResult): string {
     notes: "",
   });
   return [recipe, details.join("\n")].filter(Boolean).join("\n\n").slice(0, MAX_AI_CHARS);
+}
+
+// The rules' reading of a website in the shape the AI returns, for filling the form when AI can't help.
+export function draftAsOrganized(d: RecipeDraft): OrganizedRecipe {
+  return {
+    title: d.title,
+    description: d.description,
+    ingredients: d.ingredients,
+    steps: d.instructions,
+    notes: [],
+    servings: d.servings,
+    prepMinutes: d.prepMinutes,
+    cookMinutes: d.cookMinutes,
+    category: d.category,
+    cuisine: cuisineOf(d.cuisine),
+  };
 }

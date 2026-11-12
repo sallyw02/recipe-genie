@@ -97,7 +97,7 @@ async function RecipeLibrary({ searchParams }: { searchParams: Promise<Search> }
         <div className="rounded-3xl bg-accent-50 p-12 text-center">
           <p className="font-medium">{anyFilter ? "No recipes match those filters." : "No recipes yet."}</p>
           <p className="mt-1 text-sm text-muted">
-            {anyFilter ? "Try clearing a filter." : "Add one by hand, paste a caption, or import from a recipe website."}
+            {anyFilter ? "Try clearing a filter." : "Fill one in from a website link or copied text, or type it in."}
           </p>
           {!anyFilter && (
             <Link href="/recipes/new" className="btn btn-primary mt-4">
