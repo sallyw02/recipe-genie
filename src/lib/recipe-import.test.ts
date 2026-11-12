@@ -5,6 +5,7 @@ import {
   draftForStorage,
   durationMinutes,
   extractRecipeFromHtml,
+  mapCategory,
   pageText,
   websiteTextForAi,
 } from "./recipe-import";
@@ -169,5 +170,19 @@ describe("draftAsOrganized", () => {
       category: "main",
       cuisine: "Thai",
     });
+  });
+});
+
+describe("mapCategory", () => {
+  it("files rice, noodle, pasta and potato dishes under Carbs", () => {
+    expect(mapCategory(["Kimchi fried rice"])).toBe("carbs");
+    expect(mapCategory(["Main course", "Garlic noodles"])).toBe("carbs");
+    expect(mapCategory(["Crispy roast potatoes"])).toBe("carbs");
+  });
+
+  it("keeps soups, salads and desserts ahead of Carbs, and matches whole words", () => {
+    expect(mapCategory(["Chicken noodle soup"])).toBe("soup-salad");
+    expect(mapCategory(["Rice pudding", "Dessert"])).toBe("dessert");
+    expect(mapCategory(["Price-friendly dinner"])).toBe("main");
   });
 });

@@ -1,5 +1,6 @@
 export const CATEGORIES = [
   { value: "main", label: "Main" },
+  { value: "carbs", label: "Carbs" },
   { value: "side", label: "Side" },
   { value: "soup-salad", label: "Soup & Salad" },
   { value: "breakfast", label: "Breakfast" },

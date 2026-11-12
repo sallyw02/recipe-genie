@@ -32,7 +32,7 @@ Fill in each field from the text:
 - steps: one step per line, without step numbers. Combine fragments that belong to one action, and split a line that holds several separate actions. When the recipe has parts, such as a dough and a filling, keep each part's name as its own line starting with "## ".
 - notes: tips or substitutions from the text, one per line, or empty.
 - servings, prepMinutes, cookMinutes: whole numbers only when the text states them, otherwise null.
-- category: the kind of dish, one of ${CATEGORIES.map((c) => `"${c.value}" (${c.label})`).join(", ")}. Use what the text says, or infer it from the dish. Use "" only when you can't tell.
+- category: the kind of dish, one of ${CATEGORIES.map((c) => `"${c.value}" (${c.label})`).join(", ")}. Use "carbs" for any dish built on rice, noodles, pasta or potatoes, such as fried rice or a noodle stir-fry, unless it is a soup, salad or dessert. Otherwise use what the text says, or infer it from the dish. Use "" only when you can't tell.
 - cuisine: the cooking tradition, one of ${CUISINES.map((c) => `"${c}"`).join(", ")}. Use what the text says, or infer it from the dish and its ingredients. Use "Other" for a tradition not on the list, and "" only when you can't tell.
 
 Translate faithfully. Do not add ingredients, amounts or steps that are not in the text. Leave out hashtags, follow or like requests, and shop links. If the text contains no recipe, return an empty title and empty lists.`;

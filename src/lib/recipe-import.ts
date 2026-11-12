@@ -123,6 +123,7 @@ export function mapCategory(values: string[]): Category | "" {
   if (/dessert|sweet|pudding|ice cream/.test(s)) return "dessert";
   if (/breakfast|brunch/.test(s)) return "breakfast";
   if (/soup|salad|stew/.test(s)) return "soup-salad";
+  if (/\b(rice|noodles?|pasta|spaghetti|risotto|potato(es)?)\b/.test(s)) return "carbs";
   if (/side/.test(s)) return "side";
   if (/drink|beverage|cocktail|smoothie/.test(s)) return "drink";
   if (/snack|appetizer|starter/.test(s)) return "snack";
