@@ -56,6 +56,7 @@ A Husky pre-commit hook runs typegen, lint, typecheck and tests on every commit,
 - Only one `next dev` can run per checkout. If startup fails with "Another next dev server is already running", reuse it on port 3000 or stop the PID it prints, rather than starting a second one.
 - Stop `next dev` before `npm ci` or `npm install`. A reinstall under a running server leaves a broken Turbopack cache, and every page fails with "Cannot find module 'next/dist/compiled/loader-runner'". A plain restart does not clear it: stop the server, delete `.next/dev`, then start it again.
 - Ask before adding any external service, AI model or paid API.
+- Never `source`, `cat` or otherwise load `.env.local` through the shell. A line the shell can't parse prints its value in the error, which leaks the key into the transcript. When a script needs those values, run it with `node --env-file=.env.local`.
 - Keep the block below. `next dev` re-adds it if removed; commit it with your work.
 
 <!-- BEGIN:nextjs-agent-rules -->

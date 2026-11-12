@@ -193,3 +193,19 @@ Result: Claude proposed moving tests, lint and typecheck into a pre-commit hook 
 Changes and why: Before, I added review steps one at a time as I learned about them. This time I stated the goal and the limit, which were quality at the lowest token cost, and asked for a structure. Then I adjusted one piece, using medium review for Risky and high only for login or user data scoping. Questioning each part before approving it also showed me which checks overlapped and which caught different problems.
 
 Links: PR #38, ~/.claude/skills/review-loop/SKILL.md, ~/.claude/skills/pr-helper/SKILL.md
+
+## 10. A leaked key turned into a guardrail
+Date: 2026-11-11
+Stage: testing
+Tool: Claude Code (pr-helper, review-loop)
+
+Prompt:
+> Yes, add the rule
+
+This answered Claude's question, "Add an AGENTS.md rule to never load .env.local through the shell?"
+
+Result: While checking the new translation prompt against the real API, Claude loaded `.env.local` with the shell's `source` command. One line had a space after the `=`, so the shell printed the API key in its error and the key ended up in the session transcript. Claude reported it, recommended rotating the key, and switched to `node --env-file`.
+
+Changes and why: Before, nothing in my instructions said how agents should read secrets, so each session could repeat the mistake. The fix now lives as a rule in AGENTS.md, where every future session reads it, instead of depending on Claude remembering this session. It also showed me that a live API check, which I like as extra proof, is a step where secrets are handled and needs its own guardrail.
+
+Links: PR #44, AGENTS.md
