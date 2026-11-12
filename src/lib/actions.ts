@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
+import { aiConfigured, organizeRecipeText } from "./ai";
 import { isEmail, passwordProblem, RESET_COOKIE } from "./auth";
 import { CATEGORIES, cleanText, guessSourceType, isRowId, MEAL_SLOTS, SOURCE_TYPES } from "./constants";
 import { plannedIngredientInputs } from "./data";
@@ -17,6 +18,7 @@ import {
   parseIngredientLine,
 } from "./ingredients";
 import { fetchRecipePage } from "./fetch-page";
+import { DAILY_AI_IMPORTS, MAX_AI_CHARS, type OrganizedRecipe } from "./recipe-ai";
 import { draftForStorage, extractRecipeFromHtml, type RecipeDraft } from "./recipe-import";
 import { requireUserId } from "./session";
 import { supabaseServer } from "./supabase";
@@ -207,6 +209,59 @@ export async function importRecipeFromUrl(_prev: FormState, fd: FormData): Promi
   }
   const id = await insertDraft(draftForStorage(draft), url, userId);
   redirect(method === "structured" ? `/recipes/${id}?imported=1` : `/recipes/${id}/edit?imported=partial`);
+}
+
+export interface OrganizeResult {
+  recipe?: OrganizedRecipe;
+  // Why AI couldn't help. The form decides what to do instead.
+  fallback?: string;
+  error?: string;
+}
+
+// Counts one AI import for today before the call, so parallel requests can't pass the limit.
+// Returns the day it was counted on, or null when the daily limit is already reached.
+async function takeAiImport(userId: string): Promise<string | null> {
+  const [row] = await sql<{ day: string }[]>`
+    INSERT INTO ai_import_usage (user_id, day, count)
+    VALUES (${userId}, (now() AT TIME ZONE 'utc')::date, 1)
+    ON CONFLICT (user_id, day) DO UPDATE SET count = ai_import_usage.count + 1
+      WHERE ai_import_usage.count < ${DAILY_AI_IMPORTS}
+    RETURNING day::text`;
+  return row?.day ?? null;
+}
+
+// Hands back an import whose AI call failed, so only useful results count toward the limit.
+async function giveBackAiImport(userId: string, day: string) {
+  await sql`UPDATE ai_import_usage SET count = count - 1 WHERE user_id = ${userId} AND day = ${day}::date AND count > 0`;
+}
+
+// Returns the organized recipe to fill the form instead of saving it, so the person reviews
+// it first. Only the usage count is written, and no page shows it, so there is no refresh().
+export async function organizeRecipe(fd: FormData): Promise<OrganizeResult> {
+  const userId = await requireUserId();
+  const text = str(fd, "text", MAX_AI_CHARS + 1);
+  if (!text) return { error: "Paste a caption or recipe text first." };
+  if (text.length > MAX_AI_CHARS) {
+    return { error: `That's too long for AI to organize. It takes up to ${MAX_AI_CHARS.toLocaleString("en-US")} characters.` };
+  }
+
+  if (!aiConfigured()) return { fallback: "AI import isn't set up yet." };
+
+  let day: string | null = null;
+  try {
+    day = await takeAiImport(userId);
+    if (!day) {
+      return { fallback: `You've organized ${DAILY_AI_IMPORTS} recipes with AI today.` };
+    }
+    const recipe = await organizeRecipeText(text);
+    if (recipe) return { recipe };
+    await giveBackAiImport(userId, day);
+    return { fallback: "AI couldn't find a recipe in that text." };
+  } catch (e) {
+    console.error("AI import failed:", e instanceof Error ? e.message : e);
+    if (day) await giveBackAiImport(userId, day).catch(() => {});
+    return { fallback: "AI import isn't working right now." };
+  }
 }
 
 export async function deleteRecipe(fd: FormData) {

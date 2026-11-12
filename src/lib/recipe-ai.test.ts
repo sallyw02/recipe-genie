@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { parseIngredientLine } from "./ingredients";
+import { parseOrganizedRecipe, RECIPE_SCHEMA, recipeTextForAi } from "./recipe-ai";
+
+const reply = (fields: Record<string, unknown>) =>
+  JSON.stringify({
+    title: "",
+    description: "",
+    ingredients: [],
+    steps: [],
+    notes: [],
+    servings: null,
+    prepMinutes: null,
+    cookMinutes: null,
+    ...fields,
+  });
+
+describe("parseOrganizedRecipe", () => {
+  it("reads a well-formed reply", () => {
+    const r = parseOrganizedRecipe(
+      reply({
+        title: "蒜香排骨",
+        ingredients: ["排骨 500克", "生抽 2汤匙", "盐 适量"],
+        steps: ["排骨焯水", "加生抽炖20分钟"],
+        notes: ["可以换成鸡翅"],
+        servings: 2,
+        cookMinutes: 30,
+      }),
+    );
+    expect(r).toEqual({
+      title: "蒜香排骨",
+      description: "",
+      ingredients: ["排骨 500克", "生抽 2汤匙", "盐 适量"],
+      steps: ["排骨焯水", "加生抽炖20分钟"],
+      notes: ["可以换成鸡翅"],
+      servings: 2,
+      prepMinutes: null,
+      cookMinutes: 30,
+    });
+  });
+
+  it("gives ingredient lines the shopping list parser can read", () => {
+    const r = parseOrganizedRecipe(reply({ ingredients: ["200 g pork belly", "生抽 2汤匙"], steps: ["Cook"] }));
+    expect(r?.ingredients.map((line) => parseIngredientLine(line))).toMatchObject([
+      { quantity: 200, unit: "g", name: "pork belly" },
+      { quantity: 2, unit: "tbsp", name: "生抽" },
+    ]);
+  });
+
+  it("drops blank lines, extra spaces and null characters", () => {
+    const r = parseOrganizedRecipe(reply({ title: "  Garlic\u0000 noodles ", ingredients: ["", "  4 cloves   garlic ", 7], steps: ["Boil"] }));
+    expect(r?.title).toBe("Garlic noodles");
+    expect(r?.ingredients).toEqual(["4 cloves garlic"]);
+  });
+
+  it("keeps only sensible whole numbers for servings and times", () => {
+    const r = parseOrganizedRecipe(reply({ steps: ["Bake"], servings: 2.5, prepMinutes: -5, cookMinutes: 100000 }));
+    expect(r).toMatchObject({ servings: null, prepMinutes: null, cookMinutes: null });
+  });
+
+  it("returns null when there is no recipe or the reply is broken", () => {
+    expect(parseOrganizedRecipe(reply({ title: "Just vibes" }))).toBeNull();
+    expect(parseOrganizedRecipe("not json")).toBeNull();
+    expect(parseOrganizedRecipe("[]")).toBeNull();
+    expect(parseOrganizedRecipe("null")).toBeNull();
+  });
+});
+
+describe("recipeTextForAi", () => {
+  it("joins the form's fields under headings and skips empty ones", () => {
+    const text = recipeTextForAi({
+      title: "Garlic noodles",
+      description: "",
+      ingredients: "200g noodles, 4 cloves garlic",
+      instructions: "Boil noodles then fry garlic",
+      notes: "  ",
+    });
+    expect(text).toBe("Garlic noodles\n\nIngredients:\n200g noodles, 4 cloves garlic\n\nSteps:\nBoil noodles then fry garlic");
+  });
+
+  it("returns nothing for an empty form", () => {
+    expect(recipeTextForAi({ title: "", description: "", ingredients: "", instructions: "", notes: "" })).toBe("");
+  });
+});
+
+describe("RECIPE_SCHEMA", () => {
+  it("requires every field it lists, as structured outputs expect", () => {
+    expect([...RECIPE_SCHEMA.required].sort()).toEqual(Object.keys(RECIPE_SCHEMA.properties).sort());
+  });
+});

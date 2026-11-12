@@ -26,6 +26,15 @@ vi.mock("next/navigation", () => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({ has: () => session.resetLink, delete: () => {} }),
 }));
+const ai = vi.hoisted(() => ({ configured: true, fail: false, empty: false }));
+const ORGANIZED = { title: "Soup", description: "", ingredients: ["2 carrots"], steps: ["Simmer"], notes: [], servings: null, prepMinutes: null, cookMinutes: null };
+vi.mock("./ai", () => ({
+  aiConfigured: () => ai.configured,
+  organizeRecipeText: async () => {
+    if (ai.fail) throw new Error("overloaded");
+    return ai.empty ? null : ORGANIZED;
+  },
+}));
 vi.mock("./supabase", () => ({ supabaseServer: async () => ({ auth: { updateUser: session.updateUser } }) }));
 vi.mock("./session", () => ({
   requireUserId: async () => {
@@ -181,6 +190,64 @@ describe("private data", () => {
     await actions.updateItem(form({ list_id: newest.id, item_id: onion.id, text: "1 cup water" }));
     const after = (await data.getShoppingList(newest.id))?.items ?? [];
     expect(after.find((i) => i.id === onion.id)).toMatchObject({ name: "water", keep: true });
+  });
+
+  it("counts AI imports against each person's own daily limit", async () => {
+    const organize = () => actions.organizeRecipe(form({ text: "Soup: 2 carrots, simmer" }));
+    session.userId = ALICE;
+    for (let i = 0; i < 30; i++) expect(await organize()).toEqual({ recipe: ORGANIZED });
+    expect(await organize()).toMatchObject({ fallback: expect.stringContaining("30 recipes") });
+
+    session.userId = BEN;
+    expect(await organize()).toEqual({ recipe: ORGANIZED });
+    expect(await sql`SELECT user_id, count FROM ai_import_usage ORDER BY count`).toEqual([
+      { user_id: BEN, count: 1 },
+      { user_id: ALICE, count: 30 },
+    ]);
+  });
+
+  it("falls back without counting when AI isn't set up", async () => {
+    session.userId = BEN;
+    const counts = () => sql`SELECT count FROM ai_import_usage WHERE user_id = ${BEN}`;
+    const before = await counts();
+    ai.configured = false;
+    expect(await actions.organizeRecipe(form({ text: "Soup" }))).toMatchObject({ fallback: expect.stringContaining("isn't set up") });
+    ai.configured = true;
+    expect(await counts()).toEqual(before);
+  });
+
+  it("falls back to headings without counting when the AI call fails", async () => {
+    session.userId = BEN;
+    const counts = () => sql`SELECT count FROM ai_import_usage WHERE user_id = ${BEN}`;
+    const before = await counts();
+    ai.fail = true;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await actions.organizeRecipe(form({ text: "Soup" }))).toMatchObject({ fallback: expect.stringContaining("isn't working") });
+    } finally {
+      error.mockRestore();
+      ai.fail = false;
+    }
+    ai.empty = true;
+    try {
+      expect(await actions.organizeRecipe(form({ text: "Just vibes" }))).toMatchObject({ fallback: expect.stringContaining("couldn't find") });
+    } finally {
+      ai.empty = false;
+    }
+    expect(await counts()).toEqual(before);
+  });
+
+  it("lets a failed call through even at the daily limit's edge", async () => {
+    session.userId = ALICE;
+    await sql`UPDATE ai_import_usage SET count = 29 WHERE user_id = ${ALICE}`;
+    ai.empty = true;
+    try {
+      await actions.organizeRecipe(form({ text: "Just vibes" }));
+    } finally {
+      ai.empty = false;
+    }
+    expect(await actions.organizeRecipe(form({ text: "Soup" }))).toEqual({ recipe: ORGANIZED });
+    expect(await sql`SELECT count FROM ai_import_usage WHERE user_id = ${ALICE}`).toEqual([{ count: 30 }]);
   });
 
   it("deletes a user's rows along with their account", async () => {

@@ -18,9 +18,18 @@ function clean(line: string): string {
   return line.replace(DECORATION, "").trim();
 }
 
-// Step lines often start with "1.", "Step 2:", "①", "1）".
+// A step number: "1", "①", or a keycap emoji like "1️⃣" (digit, optional U+FE0F, then U+20E3).
+const STEP_NUMBER = String.raw`(\d+(?:\uFE0F?\u20E3)?|[①-⑳])`;
+
+// Step lines often start with "1.", "Step 2:", "①", "1）", "1️⃣".
 function stripStepNumber(line: string): string {
-  return line.replace(/^(step\s*)?(\d+|[①-⑳])\s*[.):：、）]?\s*/i, "").trim();
+  return line.replace(new RegExp(String.raw`^(step\s*)?${STEP_NUMBER}\s*[.):：、）]?\s*`, "i"), "").trim();
+}
+
+// "苹果、鸡蛋、面粉" lists several ingredients on one line. 、 only ever separates list items,
+// unlike commas, which can start a note ("salt, to taste").
+function splitIngredientList(line: string): string[] {
+  return line.split("、").map((s) => s.trim()).filter(Boolean);
 }
 
 function looksLikeHashtags(line: string): boolean {
@@ -57,7 +66,7 @@ export function splitRecipeText(text: string): SplitRecipe {
     }
 
     if (section === "intro") intro.push(c);
-    else if (section === "ingredients") out.ingredients.push(c);
+    else if (section === "ingredients") out.ingredients.push(...splitIngredientList(c));
     else if (section === "steps") out.steps.push(stripStepNumber(c));
     else out.notes.push(c);
   }
@@ -67,7 +76,7 @@ export function splitRecipeText(text: string): SplitRecipe {
   if (!out.ingredients.length && !out.steps.length && intro.length > 1) {
     out.title = intro.shift() ?? "";
     for (const l of intro) {
-      if (/^(\d+|[①-⑳])\s*[.):：、）]\s+\S/.test(l) && l.length > 25) out.steps.push(stripStepNumber(l));
+      if (new RegExp(String.raw`^${STEP_NUMBER}\s*[.):：、）]\s+\S`).test(l) && l.length > 25) out.steps.push(stripStepNumber(l));
       else if (l.length < 60) out.ingredients.push(l);
       else out.notes.push(l);
     }

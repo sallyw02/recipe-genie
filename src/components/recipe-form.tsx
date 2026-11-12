@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
-import { saveRecipe, type FormState } from "@/lib/actions";
+import { useActionState, useMemo, useState, useTransition } from "react";
+import { organizeRecipe, type OrganizeResult, saveRecipe, type FormState } from "@/lib/actions";
+import { DAILY_AI_IMPORTS, type OrganizedRecipe, recipeTextForAi } from "@/lib/recipe-ai";
 import { CATEGORIES, COMMON_CUISINES, SOURCE_TYPES } from "@/lib/constants";
 import { formatQuantity, parseIngredientBlock } from "@/lib/ingredients";
 import { splitRecipeText } from "@/lib/recipe-text";
@@ -36,20 +37,101 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
   const [paste, setPaste] = useState("");
   const set = (k: keyof RecipeFormValues) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
 
+  const setNumber = (k: "servings" | "prep_minutes" | "cook_minutes") => (e: { target: { value: string } }) => {
+    const n = parseInt(e.target.value, 10);
+    setV({ ...v, [k]: Number.isFinite(n) ? n : null });
+  };
+
   const parsed = useMemo(() => parseIngredientBlock(v.ingredients), [v.ingredients]);
   const cuisineOptions = [...new Set([...cuisines, ...COMMON_CUISINES])].sort();
 
-  function quickFill() {
-    const r = splitRecipeText(paste);
-    setV({
-      ...v,
-      title: v.title || r.title,
-      ingredients: [v.ingredients, ...r.ingredients].filter(Boolean).join("\n"),
-      instructions: [v.instructions, ...r.steps].filter(Boolean).join("\n"),
-      notes: [v.notes, ...r.notes].filter(Boolean).join("\n"),
-    });
-    setPaste("");
+  const [organizing, startOrganizing] = useTransition();
+  const [fillNotice, setFillNotice] = useState("");
+
+  // Builds on the latest form values, since an AI reply can arrive after the person kept typing.
+  function fill(
+    text: string,
+    r: Partial<OrganizedRecipe> & Pick<OrganizedRecipe, "title" | "ingredients" | "steps" | "notes">,
+  ) {
+    setV((cur) => ({
+      ...cur,
+      title: cur.title || r.title,
+      description: cur.description || r.description || "",
+      ingredients: [cur.ingredients, ...r.ingredients].filter(Boolean).join("\n"),
+      instructions: [cur.instructions, ...r.steps].filter(Boolean).join("\n"),
+      notes: [cur.notes, ...r.notes].filter(Boolean).join("\n"),
+      servings: cur.servings ?? r.servings ?? null,
+      prep_minutes: cur.prep_minutes ?? r.prepMinutes ?? null,
+      cook_minutes: cur.cook_minutes ?? r.cookMinutes ?? null,
+    }));
+    setPaste((p) => (p === text ? "" : p));
   }
+
+  // Empties the new-recipe form so the next fill starts fresh instead of adding to it.
+  function clearForm() {
+    setV(initial);
+    setPaste("");
+    setFillNotice("");
+  }
+
+  // Calls the AI action, treating a failed request like any other reason AI couldn't help.
+  async function askAi(text: string): Promise<OrganizeResult> {
+    const fd = new FormData();
+    fd.set("text", text);
+    try {
+      return await organizeRecipe(fd);
+    } catch {
+      return { fallback: "AI import isn't working right now." };
+    }
+  }
+
+  // New recipe: adds the organized pasted text to the form.
+  function organizeWithAi() {
+    const text = paste;
+    setFillNotice("");
+    startOrganizing(async () => {
+      const res = await askAi(text);
+      if (res.recipe) {
+        fill(text, res.recipe);
+        setFillNotice("Filled in by AI. Check it over before you save.");
+      } else if (res.fallback) {
+        fill(text, splitRecipeText(text));
+        setFillNotice(`${res.fallback} The text was sorted by headings instead.`);
+      } else {
+        setFillNotice(res.error ?? "Something went wrong. Try again.");
+      }
+    });
+  }
+
+  // Edit page: replaces the ingredients, steps and notes with an organized version of what's there.
+  function reorganizeWithAi() {
+    const text = recipeTextForAi(v);
+    setFillNotice("");
+    startOrganizing(async () => {
+      const res = await askAi(text);
+      if (res.recipe) {
+        const r = res.recipe;
+        setV((cur) => ({
+          ...cur,
+          title: cur.title || r.title,
+          description: cur.description || r.description,
+          ingredients: r.ingredients.join("\n"),
+          instructions: r.steps.join("\n"),
+          notes: r.notes.join("\n"),
+          servings: cur.servings ?? r.servings,
+          prep_minutes: cur.prep_minutes ?? r.prepMinutes,
+          cook_minutes: cur.cook_minutes ?? r.cookMinutes,
+        }));
+        setFillNotice("Reorganized by AI. Check it over, then save, or leave without saving to keep the old version.");
+      } else if (res.fallback) {
+        setFillNotice(`${res.fallback} Nothing was changed.`);
+      } else {
+        setFillNotice(res.error ?? "Something went wrong. Try again.");
+      }
+    });
+  }
+
+  const canReorganize = Boolean(v.ingredients.trim() || v.instructions.trim() || v.description.trim());
 
   return (
     <form action={action} className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -61,14 +143,32 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
               Quick fill from a caption or copied text
             </summary>
             <p className="mt-2 text-xs text-muted">
-              Paste an Instagram or RedNote caption, or text copied from a PDF. Lines under headings like
-              “Ingredients” / “食材” and “Method” / “做法” are sorted into the right boxes. You can tidy up after.
+              Paste an Instagram or RedNote caption, or text copied from a PDF, in any format. “Organize with AI”
+              sorts it into ingredients and steps, and you can tidy up after. If AI isn&apos;t available, it&apos;s
+              sorted by headings like “Ingredients” / “食材” and “Method” / “做法” instead.
             </p>
             <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="input mt-3 font-mono text-xs" placeholder={"Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic\nMethod:\n1. Boil noodles…"} />
-            <button type="button" onClick={quickFill} disabled={!paste.trim()} className="btn mt-2">
-              Fill in the form
+            <button type="button" onClick={organizeWithAi} disabled={!paste.trim() || organizing} className="btn btn-primary mt-2">
+              {organizing ? "Organizing…" : "Organize with AI"}
             </button>
+            {fillNotice && <p className="mt-2 text-xs" role="status">{fillNotice}</p>}
+            <p className="mt-2 text-xs text-muted">
+              AI import sends the pasted text to Anthropic to organize it. Up to {DAILY_AI_IMPORTS} a day.
+            </p>
           </details>
+        )}
+
+        {v.id && (
+          <div className="card space-y-2 p-4">
+            <button type="button" onClick={reorganizeWithAi} disabled={!canReorganize || organizing || pending} className="btn btn-primary">
+              {organizing ? "Reorganizing…" : "Reorganize with AI"}
+            </button>
+            <p className="text-xs text-muted">
+              Rewrites the ingredients, steps and notes below as one item or step per line. Nothing is saved until
+              you click Save changes. This sends the recipe&apos;s text to Anthropic. Up to {DAILY_AI_IMPORTS} a day.
+            </p>
+            {fillNotice && <p className="text-xs" role="status">{fillNotice}</p>}
+          </div>
         )}
 
         <div>
@@ -87,7 +187,7 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
               id="ingredients"
               name="ingredients"
               value={v.ingredients}
-              onChange={set("ingredients")}
+              readOnly={organizing} onChange={set("ingredients")}
               rows={12}
               className="input font-mono text-xs leading-relaxed"
               placeholder={"2 cups flour\n1 tsp salt\n3 large eggs\n鸡蛋 2个"}
@@ -112,11 +212,11 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
 
         <div>
           <label className="label" htmlFor="instructions">Steps, one per line</label>
-          <textarea id="instructions" name="instructions" value={v.instructions} onChange={set("instructions")} rows={8} className="input" placeholder="Start a line with ## to add a section heading." />
+          <textarea id="instructions" name="instructions" value={v.instructions} readOnly={organizing} onChange={set("instructions")} rows={8} className="input" placeholder="Start a line with ## to add a section heading." />
         </div>
         <div>
           <label className="label" htmlFor="notes">Notes</label>
-          <textarea id="notes" name="notes" value={v.notes} onChange={set("notes")} rows={3} className="input" />
+          <textarea id="notes" name="notes" value={v.notes} readOnly={organizing} onChange={set("notes")} rows={3} className="input" />
         </div>
       </div>
 
@@ -145,15 +245,15 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label className="label" htmlFor="servings">Serves</label>
-              <input id="servings" name="servings" type="number" min={1} defaultValue={v.servings ?? ""} className="input" />
+              <input id="servings" name="servings" type="number" min={1} value={v.servings ?? ""} onChange={setNumber("servings")} className="input" />
             </div>
             <div>
               <label className="label" htmlFor="prep_minutes">Prep min</label>
-              <input id="prep_minutes" name="prep_minutes" type="number" min={0} defaultValue={v.prep_minutes ?? ""} className="input" />
+              <input id="prep_minutes" name="prep_minutes" type="number" min={0} value={v.prep_minutes ?? ""} onChange={setNumber("prep_minutes")} className="input" />
             </div>
             <div>
               <label className="label" htmlFor="cook_minutes">Cook min</label>
-              <input id="cook_minutes" name="cook_minutes" type="number" min={0} defaultValue={v.cook_minutes ?? ""} className="input" />
+              <input id="cook_minutes" name="cook_minutes" type="number" min={0} value={v.cook_minutes ?? ""} onChange={setNumber("cook_minutes")} className="input" />
             </div>
           </div>
         </div>
@@ -181,6 +281,11 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
         <button className="btn btn-primary w-full py-2.5" disabled={pending}>
           {pending ? "Saving…" : v.id ? "Save changes" : "Save recipe"}
         </button>
+        {!v.id && (
+          <button type="button" onClick={clearForm} disabled={pending || organizing} className="btn w-full">
+            Clear form
+          </button>
+        )}
       </aside>
     </form>
   );
