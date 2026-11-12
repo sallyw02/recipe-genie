@@ -74,11 +74,6 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
     setFillNotice("");
   }
 
-  function quickFill() {
-    setFillNotice("");
-    fill(paste, splitRecipeText(paste));
-  }
-
   // Calls the AI action, treating a failed request like any other reason AI couldn't help.
   async function askAi(text: string): Promise<OrganizeResult> {
     const fd = new FormData();
@@ -148,19 +143,14 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
               Quick fill from a caption or copied text
             </summary>
             <p className="mt-2 text-xs text-muted">
-              Paste an Instagram or RedNote caption, or text copied from a PDF. “Organize with AI” sorts any
-              format into ingredients and steps. “Sort by headings” uses headings like “Ingredients” / “食材” and
-              “Method” / “做法” instead. You can tidy up after either one.
+              Paste an Instagram or RedNote caption, or text copied from a PDF, in any format. “Organize with AI”
+              sorts it into ingredients and steps, and you can tidy up after. If AI isn&apos;t available, it&apos;s
+              sorted by headings like “Ingredients” / “食材” and “Method” / “做法” instead.
             </p>
             <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="input mt-3 font-mono text-xs" placeholder={"Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic\nMethod:\n1. Boil noodles…"} />
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" onClick={organizeWithAi} disabled={!paste.trim() || organizing} className="btn btn-primary">
-                {organizing ? "Organizing…" : "Organize with AI"}
-              </button>
-              <button type="button" onClick={quickFill} disabled={!paste.trim() || organizing} className="btn">
-                Sort by headings
-              </button>
-            </div>
+            <button type="button" onClick={organizeWithAi} disabled={!paste.trim() || organizing} className="btn btn-primary mt-2">
+              {organizing ? "Organizing…" : "Organize with AI"}
+            </button>
             {fillNotice && <p className="mt-2 text-xs" role="status">{fillNotice}</p>}
             <p className="mt-2 text-xs text-muted">
               AI import sends the pasted text to Anthropic to organize it. Up to {DAILY_AI_IMPORTS} a day.
