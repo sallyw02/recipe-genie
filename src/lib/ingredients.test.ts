@@ -21,6 +21,12 @@ describe("parseIngredientLine", () => {
     ["Light soy sauce 2 tbsp", 2, "tbsp", "Light soy sauce", null],
     ["Chicken thighs x 4", 4, null, "Chicken thighs", null],
     ["Juice of 1 lemon", null, null, "Juice of 1 lemon", null],
+    ["half a small white onion", 0.5, null, "white onion", "small"],
+    ["Half an avocado", 0.5, null, "avocado", null],
+    ["half cup milk", 0.5, "cup", "milk", null],
+    ["half and half", null, null, "half and half", null],
+    ["half & half", null, null, "half & half", null],
+    ["spaghetti, enough for 2 servings", null, null, "spaghetti", "enough for 2 servings"],
   ];
   it.each(cases)("%s", (line, quantity, unit, name, note) => {
     const p = parseIngredientLine(line);
