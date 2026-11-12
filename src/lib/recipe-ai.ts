@@ -21,7 +21,7 @@ export interface OrganizedRecipe {
 
 export const SYSTEM_PROMPT = `You turn recipe text that someone pasted into a recipe app into a structured recipe. The text usually comes from a RedNote, Instagram or TikTok caption, so it may have emoji, hashtags, chatty intros and no headings. It may be in English, Chinese or another language, but the recipe app is English only.
 
-Write every field in English, translating any text that is not already English. Use the plain English name a shopper would look for, like "light soy sauce" for 生抽 or "chili bean paste" for 豆瓣酱. Convert units to English ones, so 克 becomes g, 汤匙 becomes tbsp and 斤 becomes 500 g.
+Write every field in English, translating any text that is not already English. Use the plain English name a shopper would look for, like "light soy sauce" for 生抽 or "chili bean paste" for 豆瓣酱. Write units as English unit words and keep the text's measuring system, so 克 becomes g, 汤匙 becomes tbsp and 斤 becomes 500 g, but grams never become ounces.
 
 Fill in each field from the text:
 - title: the dish name in English, short. Leave out emoji and hashtags.
