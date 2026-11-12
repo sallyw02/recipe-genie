@@ -5,7 +5,7 @@ import { AddMealForm } from "@/components/add-meal-form";
 import { IngredientList } from "@/components/ingredient-list";
 import { RecipeImage } from "@/components/recipe-card";
 import { addRecipeToList, deleteRecipe, toggleFavorite } from "@/lib/actions";
-import { categoryLabel, sourceLabel, sourceLink, sourceLinkLabel } from "@/lib/constants";
+import { categoryLabel, sourceLabel, sourceLink } from "@/lib/constants";
 import { getRecipe, getToday, listShoppingLists, splitTags } from "@/lib/data";
 
 export default function RecipePage({ params, searchParams }: PageProps<"/recipes/[id]">) {
@@ -47,7 +47,7 @@ async function RecipeView({ params, searchParams }: Pick<PageProps<"/recipes/[id
           <h1 className="page-title leading-tight">{recipe.title}</h1>
           {link && (
             <a href={link} target="_blank" rel="noreferrer" className="btn btn-primary self-start">
-              {sourceLinkLabel(recipe.source_type)} ↗
+              Open original ↗
             </a>
           )}
           <p className="text-sm text-muted">{meta.join(" · ")}</p>

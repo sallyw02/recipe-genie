@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { categoryLabel, sourceLabel, sourceLink } from "@/lib/constants";
+import { categoryLabel, sourceLink } from "@/lib/constants";
 import { splitTags, type RecipeSummary } from "@/lib/data";
 
 export function RecipeImage({ src, title, className = "" }: { src: string | null; title: string; className?: string }) {
@@ -51,7 +51,7 @@ export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
                 rel="noreferrer"
                 className="relative z-10 shrink-0 text-xs font-medium text-muted underline-offset-2 hover:text-accent hover:underline"
               >
-                {sourceLabel(recipe.source_type)} ↗
+                Original ↗
               </a>
             )}
           </div>

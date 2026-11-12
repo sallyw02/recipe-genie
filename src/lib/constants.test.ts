@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanText, isRowId, likePattern, sourceLink, sourceLinkLabel, storableInt } from "./constants";
+import { cleanText, isRowId, likePattern, sourceLink, storableInt } from "./constants";
 
 describe("isRowId", () => {
   it("accepts IDs Postgres can store", () => {
@@ -63,11 +63,3 @@ describe("sourceLink", () => {
   });
 });
 
-describe("sourceLinkLabel", () => {
-  it("names social sites and falls back to the recipe", () => {
-    expect(sourceLinkLabel("rednote")).toBe("Open original on RedNote");
-    expect(sourceLinkLabel("instagram")).toBe("Open original on Instagram");
-    expect(sourceLinkLabel("web")).toBe("Open original recipe");
-    expect(sourceLinkLabel("manual")).toBe("Open original recipe");
-  });
-});
