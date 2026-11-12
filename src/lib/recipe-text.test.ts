@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitRecipeText } from "./recipe-text";
+import { extractLink, splitRecipeText } from "./recipe-text";
 
 describe("splitRecipeText", () => {
   it("splits an English caption by headings", () => {
@@ -47,5 +47,32 @@ Method:
   it("keeps an English ingredient with a comma as one line", () => {
     const r = splitRecipeText("Ingredients\nsalt, to taste\n2 eggs, beaten\nMethod\nMix");
     expect(r.ingredients).toEqual(["salt, to taste", "2 eggs, beaten"]);
+  });
+});
+
+describe("extractLink", () => {
+  it("pulls the link out of RedNote share text", () => {
+    const r = extractLink("【Garlic noodles】 http://xhslink.com/o/AbC123 复制后打开【小红书】查看笔记！");
+    expect(r.link).toBe("http://xhslink.com/o/AbC123");
+    expect(r.text).toBe("【Garlic noodles】  复制后打开【小红书】查看笔记！");
+  });
+
+  it("finds a link in the middle of a caption and keeps the rest", () => {
+    const r = extractLink("Miso salmon\nFrom https://www.example.com/miso-salmon.\nIngredients:\n2 salmon fillets");
+    expect(r.link).toBe("https://www.example.com/miso-salmon");
+    expect(r.text).toBe("Miso salmon\nFrom .\nIngredients:\n2 salmon fillets");
+  });
+
+  it("stops at full-width punctuation", () => {
+    expect(extractLink("链接：https://www.example.com/a，快去看").link).toBe("https://www.example.com/a");
+  });
+
+  it("keeps brackets that belong to the link and drops ones that don't", () => {
+    expect(extractLink("See https://en.wikipedia.org/wiki/Pho_(soup).").link).toBe("https://en.wikipedia.org/wiki/Pho_(soup)");
+    expect(extractLink("(from https://www.example.com/pie)").link).toBe("https://www.example.com/pie");
+  });
+
+  it("returns the text unchanged when there is no link", () => {
+    expect(extractLink("2 cups flour\n1 tsp salt")).toEqual({ link: "", text: "2 cups flour\n1 tsp salt" });
   });
 });

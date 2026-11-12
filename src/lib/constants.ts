@@ -30,6 +30,19 @@ export function sourceLabel(value: string | null | undefined): string {
   return SOURCE_TYPES.find((s) => s.value === value)?.label ?? "Other";
 }
 
+// The saved link, only when it is a web address, so a stored "javascript:" value never becomes a link.
+export function sourceLink(url: string | null | undefined): string {
+  return url && /^https?:\/\//i.test(url.trim()) ? url.trim() : "";
+}
+
+// The Source to show after the link changes. It follows the link only while Source is still
+// the default or was guessed from the old link, so a Source picked by hand is kept.
+export function sourceTypeForLink(current: string, oldUrl: string, newUrl: string): string {
+  const guess = guessSourceType(newUrl.trim());
+  const followsLink = current === "manual" || current === guessSourceType(oldUrl.trim());
+  return followsLink && guess !== "manual" ? guess : current;
+}
+
 export function guessSourceType(url: string): string {
   let host = "";
   try {

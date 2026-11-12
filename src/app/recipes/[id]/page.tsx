@@ -5,7 +5,7 @@ import { AddMealForm } from "@/components/add-meal-form";
 import { IngredientList } from "@/components/ingredient-list";
 import { RecipeImage } from "@/components/recipe-card";
 import { addRecipeToList, deleteRecipe, toggleFavorite } from "@/lib/actions";
-import { categoryLabel, sourceLabel } from "@/lib/constants";
+import { categoryLabel, sourceLabel, sourceLink } from "@/lib/constants";
 import { getRecipe, getToday, listShoppingLists, splitTags } from "@/lib/data";
 
 export default function RecipePage({ params, searchParams }: PageProps<"/recipes/[id]">) {
@@ -22,6 +22,7 @@ async function RecipeView({ params, searchParams }: Pick<PageProps<"/recipes/[id
   const [recipe, lists, today] = await Promise.all([getRecipe(Number(id)), listShoppingLists(), getToday()]);
   if (!recipe) notFound();
 
+  const link = sourceLink(recipe.source_url);
   const steps = recipe.instructions.split("\n").map((s) => s.trim()).filter(Boolean);
   let stepNo = 0;
   const meta = [
@@ -44,6 +45,11 @@ async function RecipeView({ params, searchParams }: Pick<PageProps<"/recipes/[id
         <div className="flex flex-col gap-3">
           <Link href="/recipes" className="text-sm text-muted hover:text-ink">← All recipes</Link>
           <h1 className="page-title leading-tight">{recipe.title}</h1>
+          {link && (
+            <a href={link} target="_blank" rel="noreferrer" className="btn btn-primary self-start">
+              Open original ↗
+            </a>
+          )}
           <p className="text-sm text-muted">{meta.join(" · ")}</p>
           {recipe.description && <p className="whitespace-pre-line">{recipe.description}</p>}
           <div className="flex flex-wrap gap-1">
@@ -53,17 +59,7 @@ async function RecipeView({ params, searchParams }: Pick<PageProps<"/recipes/[id
               </Link>
             ))}
           </div>
-          <p className="text-xs text-muted">
-            From {sourceLabel(recipe.source_type)}
-            {recipe.source_url && (
-              <>
-                {" · "}
-                <a href={recipe.source_url} target="_blank" rel="noreferrer" className="underline hover:text-ink">
-                  original
-                </a>
-              </>
-            )}
-          </p>
+          {!link && <p className="text-xs text-muted">From {sourceLabel(recipe.source_type)}</p>}
           <div className="mt-auto flex flex-wrap gap-2 pt-2">
             <form action={toggleFavorite}>
               <input type="hidden" name="id" value={recipe.id} />
@@ -78,37 +74,41 @@ async function RecipeView({ params, searchParams }: Pick<PageProps<"/recipes/[id
         </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_280px]">
-        <section>
-          {recipe.ingredients.length ? (
-            <IngredientList items={recipe.ingredients} servings={recipe.servings} />
-          ) : (
-            <p className="text-sm text-muted">No ingredients yet.</p>
-          )}
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-lg font-semibold">Steps</h2>
-          {steps.length === 0 && <p className="text-sm text-muted">No steps yet.</p>}
-          <ol className="space-y-3">
-            {steps.map((s, i) =>
-              s.startsWith("##") ? (
-                <li key={i} className="pt-2 text-xs font-semibold uppercase tracking-wide text-muted">{s.replace(/^#+\s*/, "")}</li>
-              ) : (
-                <li key={i} className="flex gap-3 text-sm leading-relaxed">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent">{++stepNo}</span>
-                  <span>{s.replace(/^(step\s*)?\d+[.)]\s*/i, "")}</span>
-                </li>
-              ),
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="space-y-8">
+          <section>
+            {recipe.ingredients.length ? (
+              <IngredientList items={recipe.ingredients} servings={recipe.servings} />
+            ) : (
+              <p className="text-sm text-muted">No ingredients yet.</p>
             )}
-          </ol>
-          {recipe.notes && (
-            <div className="mt-6 rounded-xl bg-surface-2 p-4 text-sm">
-              <h3 className="mb-1 font-semibold">Notes</h3>
-              <p className="whitespace-pre-line">{recipe.notes}</p>
-            </div>
+          </section>
+
+          {steps.length > 0 && (
+            <section>
+              <h2 className="mb-3 text-lg font-semibold">Steps</h2>
+              <ol className="space-y-3">
+                {steps.map((s, i) =>
+                  s.startsWith("##") ? (
+                    <li key={i} className="pt-2 text-xs font-semibold uppercase tracking-wide text-muted">{s.replace(/^#+\s*/, "")}</li>
+                  ) : (
+                    <li key={i} className="flex gap-3 text-sm leading-relaxed">
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-accent">{++stepNo}</span>
+                      <span>{s.replace(/^(step\s*)?\d+[.)]\s*/i, "")}</span>
+                    </li>
+                  ),
+                )}
+              </ol>
+            </section>
           )}
-        </section>
+
+          {recipe.notes && (
+            <section className="rounded-xl bg-surface-2 p-4 text-sm">
+              <h2 className="mb-1 font-semibold">Notes</h2>
+              <p className="whitespace-pre-line">{recipe.notes}</p>
+            </section>
+          )}
+        </div>
 
         <aside className="space-y-4">
           <div className="card p-4">
