@@ -209,3 +209,21 @@ Result: While checking the new translation prompt against the real API, Claude l
 Changes and why: Before, nothing in my instructions said how agents should read secrets, so each session could repeat the mistake. The fix now lives as a rule in AGENTS.md, where every future session reads it, instead of depending on Claude remembering this session. It also showed me that a live API check, which I like as extra proof, is a step where secrets are handled and needs its own guardrail.
 
 Links: PR #44, AGENTS.md
+
+## 11. Agreeing on shared names before more changes
+Date: 2026-11-12
+Stage: planning
+Tool: Claude Code (pr-helper, review-loop)
+
+Prompt:
+> Let us establish a common vocabulary set for key terms in the app so in the future, we know that we are talking about the same things. Here are some ones I have thought of specifically related to the Recipes tab, but let us come up with a list of important key words relating to fundamental user flows. Open up a new PR focused on docs
+>
+> * the recipe gallery - this is the page that comes up when i click on the Recipes tab
+> * individual recipe CARDS within the gallery - still on the same page, but just what I can see on the individual cards
+> * recipe details - this is the detailed card with information about the recipe when I click into an actually recipe
+
+Result: Claude read the pages and components, then wrote a glossary of about 50 terms grouped by flow. Each term describes what is on screen and gives its name in the code where that differs, such as the gallery being `RecipeLibrary`. Checking each definition against the code also turned up a planner bug, filed as issue #66.
+
+Changes and why: Before, I described screens in whatever words came to mind, and Claude had to guess which part of the app I meant. This time I seeded a few names myself and asked for a shared list before asking for more changes. The list now lives in docs/glossary.md, and AGENTS.md points every session to it, so later prompts can be shorter and still precise.
+
+Links: PR #65, issue #60, docs/glossary.md
