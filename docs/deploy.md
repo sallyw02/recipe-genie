@@ -15,7 +15,7 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 ANTHROPIC_API_KEY
 ```
 
-ANTHROPIC_API_KEY comes from an API key you create at platform.claude.com. Set a monthly spending limit there too. Without the key, "Organize with AI" falls back to sorting by headings.
+ANTHROPIC_API_KEY comes from an API key you create at platform.claude.com. Set a monthly spending limit there too. Without the key, "Fill in recipe" falls back to sorting copied text by headings and using a website's recipe data as it is.
 
 DATABASE_URL must be the transaction pooler address on port 6543. After the deploy finishes, note the live address Vercel gives you.
 

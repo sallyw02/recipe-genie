@@ -41,14 +41,13 @@ export interface RecipeIngredient {
 
 export type RecipeSummary = Pick<
   Recipe,
-  "id" | "title" | "image_url" | "cuisine" | "category" | "tags" | "servings" | "source_type" | "source_url" | "favorite" | "prep_minutes" | "cook_minutes"
+  "id" | "title" | "image_url" | "cuisine" | "category" | "servings" | "source_type" | "source_url" | "favorite" | "prep_minutes" | "cook_minutes"
 > & { ingredient_count: number };
 
 export interface RecipeFilters {
   q?: string;
   cuisine?: string;
   category?: string;
-  tag?: string;
   favorites?: boolean;
 }
 
@@ -58,10 +57,6 @@ export async function getToday(): Promise<string> {
   return todayISO();
 }
 
-export function splitTags(tags: string): string[] {
-  return tags.split(",").map((t) => t.trim()).filter(Boolean);
-}
-
 export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeSummary[]> {
   await connection();
   const userId = await requireUserId();
@@ -69,19 +64,18 @@ export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeSu
   if (filters.q) {
     const q = likePattern(filters.q);
     where.push(
-      sql`(r.title ILIKE ${q} OR r.description ILIKE ${q} OR r.tags ILIKE ${q} OR r.cuisine ILIKE ${q}
+      sql`(r.title ILIKE ${q} OR r.description ILIKE ${q} OR r.cuisine ILIKE ${q}
         OR EXISTS (SELECT 1 FROM recipe_ingredients i WHERE i.recipe_id = r.id AND i.name ILIKE ${q}))`,
     );
   }
   if (filters.cuisine) where.push(sql`LOWER(r.cuisine) = LOWER(${cleanText(filters.cuisine)})`);
   if (filters.category) where.push(sql`r.category = ${cleanText(filters.category)}`);
-  if (filters.tag) where.push(sql`(',' || REPLACE(r.tags, ', ', ',') || ',') ILIKE ${likePattern(`,${filters.tag},`)}`);
   if (filters.favorites) where.push(sql`r.favorite = 1`);
   const filter = where.reduce((acc, clause, i) => sql`${acc} ${i ? sql`AND` : sql`WHERE`} ${clause}`, sql``);
 
   return [
     ...(await sql<RecipeSummary[]>`
-      SELECT r.id, r.title, r.image_url, r.cuisine, r.category, r.tags, r.servings, r.source_type,
+      SELECT r.id, r.title, r.image_url, r.cuisine, r.category, r.servings, r.source_type,
              r.source_url, r.favorite, r.prep_minutes, r.cook_minutes,
              (SELECT COUNT(*)::int FROM recipe_ingredients i WHERE i.recipe_id = r.id) AS ingredient_count
       FROM recipes r
@@ -101,22 +95,19 @@ export async function getRecipe(id: number): Promise<(Recipe & { ingredients: Re
   return { ...recipe, ingredients: [...ingredients] };
 }
 
-export async function listFacets(): Promise<{ cuisines: string[]; tags: string[]; categories: string[] }> {
+export async function listFacets(): Promise<{ cuisines: string[]; categories: string[] }> {
   await connection();
   const userId = await requireUserId();
-  const rows = await sql<Pick<Recipe, "cuisine" | "category" | "tags">[]>`
-    SELECT cuisine, category, tags FROM recipes WHERE user_id = ${userId} ORDER BY id`;
+  const rows = await sql<Pick<Recipe, "cuisine" | "category">[]>`
+    SELECT cuisine, category FROM recipes WHERE user_id = ${userId} ORDER BY id`;
   const cuisines = new Map<string, string>();
-  const tags = new Set<string>();
   const categories = new Set<string>();
   for (const r of rows) {
     if (r.cuisine) cuisines.set(r.cuisine.toLowerCase(), r.cuisine);
     if (r.category) categories.add(r.category);
-    splitTags(r.tags).forEach((t) => tags.add(t));
   }
   return {
     cuisines: [...cuisines.values()].sort(),
-    tags: [...tags].sort(),
     categories: [...categories],
   };
 }

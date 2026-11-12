@@ -2,23 +2,23 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AddMealForm } from "@/components/add-meal-form";
+import { ExternalLinkIcon } from "@/components/icons";
 import { IngredientList } from "@/components/ingredient-list";
 import { RecipeImage } from "@/components/recipe-card";
 import { addRecipeToList, deleteRecipe, toggleFavorite } from "@/lib/actions";
 import { categoryLabel, sourceLabel, sourceLink } from "@/lib/constants";
-import { getRecipe, getToday, listShoppingLists, splitTags } from "@/lib/data";
+import { getRecipe, getToday, listShoppingLists } from "@/lib/data";
 
-export default function RecipePage({ params, searchParams }: PageProps<"/recipes/[id]">) {
+export default function RecipePage({ params }: PageProps<"/recipes/[id]">) {
   return (
     <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
-      <RecipeView params={params} searchParams={searchParams} />
+      <RecipeView params={params} />
     </Suspense>
   );
 }
 
-async function RecipeView({ params, searchParams }: Pick<PageProps<"/recipes/[id]">, "params" | "searchParams">) {
+async function RecipeView({ params }: Pick<PageProps<"/recipes/[id]">, "params">) {
   const { id } = await params;
-  const { imported } = await searchParams;
   const [recipe, lists, today] = await Promise.all([getRecipe(Number(id)), listShoppingLists(), getToday()]);
   if (!recipe) notFound();
 
@@ -35,11 +35,6 @@ async function RecipeView({ params, searchParams }: Pick<PageProps<"/recipes/[id
 
   return (
     <article className="space-y-8">
-      {imported && (
-        <p className="rounded-lg bg-good-soft p-3 text-sm text-good">
-          Imported. Check the ingredients and steps, then edit anything that needs fixing.
-        </p>
-      )}
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <RecipeImage src={recipe.image_url} title={recipe.title} className="aspect-[4/3] w-full rounded-xl" />
         <div className="flex flex-col gap-3">
@@ -47,18 +42,11 @@ async function RecipeView({ params, searchParams }: Pick<PageProps<"/recipes/[id
           <h1 className="page-title leading-tight">{recipe.title}</h1>
           {link && (
             <a href={link} target="_blank" rel="noreferrer" className="btn btn-primary self-start">
-              Open original ↗
+              Open original <ExternalLinkIcon size={14} />
             </a>
           )}
           <p className="text-sm text-muted">{meta.join(" · ")}</p>
           {recipe.description && <p className="whitespace-pre-line">{recipe.description}</p>}
-          <div className="flex flex-wrap gap-1">
-            {splitTags(recipe.tags).map((t) => (
-              <Link key={t} href={`/recipes?tag=${encodeURIComponent(t)}`} className="rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted hover:text-ink">
-                #{t}
-              </Link>
-            ))}
-          </div>
           {!link && <p className="text-xs text-muted">From {sourceLabel(recipe.source_type)}</p>}
           <div className="mt-auto flex flex-wrap gap-2 pt-2">
             <form action={toggleFavorite}>

@@ -19,25 +19,23 @@ When a new screen or feature needs a name, add it here in the same PR.
 | Term | What it means | In the code |
 | --- | --- | --- |
 | Recipe gallery | The page under the Recipes tab. It shows every saved recipe as a grid of recipe cards, with the gallery filters above. | `/recipes`, `RecipeLibrary` |
-| Gallery filters | The search box, cuisine menu, type chips, Favorites chip and tag chips above the gallery. They can be combined, and "Clear" resets them. | `RecipeFilters` |
-| Recipe card | One tile in the recipe gallery. It shows the photo, title, favorite star, a summary line with cuisine, type, total time and ingredient count, up to three tags, and an "Original" link. Clicking the card opens recipe details. | `RecipeCard` |
+| Gallery filters | The search box, cuisine menu, type chips and Favorites chip above the gallery. They can be combined, and "Clear" resets them. | `RecipeFilters` |
+| Recipe card | One tile in the recipe gallery. It shows the photo, title, favorite star, a summary line with cuisine, type, total time and ingredient count, and an "Original" link. Clicking the card opens recipe details. | `RecipeCard` |
 | Recipe details | The full page for one recipe, opened by clicking a recipe card. It has the recipe header, ingredients, steps, notes and the side panel. | `/recipes/[id]`, `RecipeView` |
-| Recipe header | The top of recipe details: photo, title, "Open original" button, summary line, description, tags, and the Favorite, Edit and Delete buttons. | |
+| Recipe header | The top of recipe details: photo, title, "Open original" button, summary line, description, and the Favorite, Edit and Delete buttons. | |
 | Servings scaler | The Serves control above the ingredients on recipe details. Its minus and plus buttons rescale the amounts shown, without changing the saved recipe. | `IngredientList` |
 | Side panel | The two boxes beside the ingredients on recipe details. "Plan it" puts the recipe on the meal planner, and "Add to a shopping list" copies its ingredients into a saved list. | `AddMealForm`, `addRecipeToList` |
-| Add a recipe page | The page behind the "+ Add recipe" button. It offers website import at the top and manual entry below. | `/recipes/new` |
-| Website import | Pasting a recipe site's address into "Import from a recipe website". It is rule-based and reads the recipe data the site publishes. | `importRecipeFromUrl`, `recipe-import.ts` |
-| Manual entry | The box for recipes from Instagram, RedNote, PDFs or your own notes. You add the link to the original post and paste the caption. | `RecipeForm` |
-| Caption | The text pasted into manual entry, in any format. | `paste` |
-| Organize with AI | The button in manual entry that sends the caption to Claude Haiku and fills in the recipe form. If AI is unavailable, the caption is sorted by headings like "Ingredients" and "Method" instead. There is a daily limit. | `recipe-ai.ts`, `ai.ts`, `recipe-text.ts` |
+| Add a recipe page | The page behind the "+ Add recipe" button. It has a link box and a copied text box, the Fill in recipe button, and "Start with a blank form". The recipe form appears once it is filled in or a blank form is chosen. | `/recipes/new` |
+| Copied text | The text pasted into the copied text box, in any format, such as a RedNote caption, a PDF or your own notes. | `paste` |
+| Fill in recipe | The button that turns copied text, or a recipe website's link, into a filled recipe form to check before saving. Copied text wins when both boxes are filled, and the link is then only saved. A website's published recipe data, or else its page text, is sent to Claude Haiku. RedNote and Instagram links can't be opened, so the page asks for the copied text. If AI is unavailable, copied text is sorted by headings like "Ingredients" and "Method", and a website's recipe data is used as it is. There is a daily limit. | `readRecipeLink`, `organizeRecipe`, `recipe-ai.ts`, `recipe-import.ts` |
+| Start with a blank form | The button for writing a recipe yourself. It shows the empty recipe form and uses no AI. | `showForm` |
 | Reorganize with AI | The same idea on the edit page. It rewrites the existing ingredients, steps and notes one per line, and nothing is saved until "Save changes". | `reorganizeWithAi` |
 | Recipe form | The fields from Title to Photo URL, used on both the add a recipe page and the edit page. | `RecipeForm` |
 | Edit page | The page behind the Edit button on recipe details. | `/recipes/[id]/edit` |
 | Original link | The web address a recipe came from. It shows as "Original" on the recipe card and "Open original" on recipe details. | `source_url`, `sourceLink` |
 | Source | Where a recipe came from, such as My own, Website, Instagram or RedNote. Recipe details shows "From" plus the source only when there is no original link. | `source_type` |
-| Type | The kind of dish, such as Main, Side or Dessert. The screen says Type and the code says category. | `category`, `CATEGORIES` |
-| Cuisine | The cooking tradition, such as Italian or Thai. You can pick a common one or type your own. | `cuisine` |
-| Tags | Free words you add to a recipe, such as "weeknight" or "spicy". Clicking a tag on recipe details filters the gallery by it. | `tags` |
+| Type | The kind of dish, such as Main, Side or Dessert. The screen says Type and the code says category. Fill in recipe chooses one when the text doesn't say. | `category`, `CATEGORIES` |
+| Cuisine | The cooking tradition, picked from a fixed list such as Italian or Thai, with Other for the rest. Fill in recipe chooses one when the text doesn't say. | `cuisine`, `CUISINES` |
 | Favorite | A recipe you starred. The Favorites chip in the gallery shows only these. | `favorite` |
 
 ## Planner

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { draftForStorage, durationMinutes, extractRecipeFromHtml } from "./recipe-import";
+import { MAX_AI_CHARS } from "./recipe-ai";
+import { draftForStorage, durationMinutes, extractRecipeFromHtml, pageText, websiteTextForAi } from "./recipe-import";
 
 const page = (json: unknown) =>
   `<html><head><script type="application/ld+json">${JSON.stringify(json)}</script></head></html>`;
@@ -101,5 +102,39 @@ describe("draftForStorage", () => {
     expect(stored.title).toBe("Soup");
     expect(stored.ingredients).toEqual(["1 cup broth"]);
     expect(stored.instructions).toEqual(["Stir"]);
+  });
+});
+
+describe("pageText", () => {
+  it("keeps the words a reader sees and drops scripts, styles and tags", () => {
+    const html = `<html><head><title>Pie &amp; mash</title><style>p{color:red}</style></head>
+      <body><script>track()</script><h1>Apple pie</h1><p>2 cups   flour</p><ul><li>3 apples</li></ul></body></html>`;
+    expect(pageText(html)).toBe("Pie & mash\nApple pie\n2 cups flour\n3 apples");
+  });
+});
+
+describe("websiteTextForAi", () => {
+  it("sends the site's recipe data with its details when there is some", () => {
+    const html = page({
+      "@type": "Recipe",
+      name: "Banana bread",
+      recipeIngredient: ["3 bananas", "2 cups flour"],
+      recipeInstructions: ["Mash the bananas", "Bake for 1 hour"],
+      recipeYield: "8",
+      recipeCuisine: "American",
+      recipeCategory: "Bread",
+    });
+    const text = websiteTextForAi(html, extractRecipeFromHtml(html));
+    expect(text).toBe(
+      "Banana bread\n\nIngredients:\n3 bananas\n2 cups flour\n\nSteps:\nMash the bananas\nBake for 1 hour\n\n" +
+        "Serves: 8\nCuisine: American\nType: Bakery & Bread",
+    );
+  });
+
+  it("sends the page text, cut to the AI limit, when there is no recipe data", () => {
+    const html = `<html><body><p>${"word ".repeat(10000)}</p></body></html>`;
+    const text = websiteTextForAi(html, extractRecipeFromHtml(html));
+    expect(text.startsWith("word word")).toBe(true);
+    expect(text.length).toBe(MAX_AI_CHARS);
   });
 });

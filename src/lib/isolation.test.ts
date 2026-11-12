@@ -101,7 +101,7 @@ beforeAll(async () => {
   data = await import("./data");
 
   session.userId = ALICE;
-  await actions.saveRecipe({}, form({ title: "Alice's soup", ingredients: "2 carrots\n1 onion\nsalt to taste", servings: 2 })).catch(ignoreRedirect);
+  await actions.saveRecipe({}, form({ title: "Alice's soup", cuisine: "French", ingredients: "2 carrots\n1 onion\nsalt to taste", servings: 2 })).catch(ignoreRedirect);
   [{ id: alice.recipe }] = await sql`SELECT id FROM recipes`;
   await actions.addMeal({}, form({ date: DATE, slot: "dinner", recipe_id: alice.recipe }));
   [{ id: alice.meal }] = await sql`SELECT id FROM meal_plan`;
@@ -129,7 +129,7 @@ describe("private data", () => {
     expect(await data.listRecipes()).toEqual([]);
     expect(await data.listRecipes({ q: "soup" })).toEqual([]);
     expect(await data.getRecipe(alice.recipe)).toBeNull();
-    expect((await data.listFacets()).tags).toEqual([]);
+    expect((await data.listFacets()).cuisines).toEqual([]);
     expect(await data.listRecipeOptions()).toEqual([]);
     expect(await data.getPlan(DATE, DATE)).toEqual([]);
     expect(await data.plannedIngredientInputs(DATE, DATE)).toEqual([]);
@@ -302,9 +302,41 @@ describe("changing a password", () => {
   });
 });
 
+describe("saving a recipe", () => {
+  it("keeps only listed cuisines, in the list's spelling", async () => {
+    session.userId = ALICE;
+    const save = (cuisine: string) =>
+      actions.saveRecipe({}, form({ id: alice.recipe, title: "Alice's soup", cuisine, ingredients: "2 carrots" })).catch(ignoreRedirect);
+    await save("italian");
+    expect((await data.getRecipe(alice.recipe))?.cuisine).toBe("Italian");
+    await save("Sichuan");
+    expect((await data.getRecipe(alice.recipe))?.cuisine).toBe("");
+    await save("French");
+  });
+
+  it("maps typed-in cuisines to the fixed list in migration 0005", async () => {
+    const ids = await sql<{ id: number }[]>`
+      INSERT INTO recipes (user_id, title, cuisine)
+      VALUES (${ALICE}, 'a', ' italian '), (${ALICE}, 'b', 'Sichuan'), (${ALICE}, 'c', ''), (${ALICE}, 'd', 'MIDDLE EASTERN')
+      RETURNING id`;
+    await db.exec(fs.readFileSync(path.join(process.cwd(), "db", "migrations", "0005_fixed_cuisines.sql"), "utf8"));
+    const rows = await sql<{ cuisine: string }[]>`SELECT cuisine FROM recipes WHERE id IN ${sql(ids.map((r) => r.id))} ORDER BY id`;
+    expect(rows.map((r) => r.cuisine)).toEqual(["Italian", "Other", "", "Middle Eastern"]);
+    await sql`DELETE FROM recipes WHERE id IN ${sql(ids.map((r) => r.id))}`;
+  });
+
+  it("leaves tags saved before they were taken off the form", async () => {
+    session.userId = ALICE;
+    await sql`UPDATE recipes SET tags = 'weeknight' WHERE id = ${alice.recipe}`;
+    await actions.saveRecipe({}, form({ id: alice.recipe, title: "Alice's soup", cuisine: "French", ingredients: "2 carrots" })).catch(ignoreRedirect);
+    const [{ tags }] = await sql`SELECT tags FROM recipes WHERE id = ${alice.recipe}`;
+    expect(tags).toBe("weeknight");
+  });
+});
+
 describe("signed-out visitors", () => {
   const SIGNED_OUT_ACTIONS = ["logIn", "signUp", "logOut", "requestPasswordReset"];
-  const PUBLIC_READS = ["getToday", "splitTags"];
+  const PUBLIC_READS = ["getToday"];
 
   it("are turned away by every action", async () => {
     session.userId = null;

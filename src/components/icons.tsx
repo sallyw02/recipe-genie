@@ -31,3 +31,13 @@ export function TrashIcon() {
     </svg>
   );
 }
+
+// An arrow pointing up and out, drawn rather than typed, because phones turn "↗" into a colored emoji.
+export function ExternalLinkIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg {...base} width={size} height={size}>
+      <path d="M7 17 17 7" />
+      <path d="M8 7h9v9" />
+    </svg>
+  );
+}

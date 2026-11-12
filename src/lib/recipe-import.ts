@@ -2,7 +2,8 @@
 // data as JSON-LD for search engines; we read that. Social posts usually don't,
 // so we fall back to the page's description text and split it heuristically.
 
-import { type Category, cleanText, storableInt } from "./constants";
+import { type Category, categoryLabel, cleanText, storableInt } from "./constants";
+import { MAX_AI_CHARS, recipeTextForAi } from "./recipe-ai";
 import { splitRecipeText } from "./recipe-text";
 
 export interface RecipeDraft {
@@ -236,4 +237,40 @@ export function draftForStorage(draft: RecipeDraft): RecipeDraft {
     instructions: draft.instructions.map(cleanText),
     tags: draft.tags.map(cleanText),
   };
+}
+
+// The page's readable text, without scripts, styles or tags, for when it has no recipe data.
+export function pageText(html: string): string {
+  return decodeEntities(
+    html
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<\/?(p|div|br|li|h[1-6]|tr|section|article|header|footer)\b[^>]*>/gi, "\n")
+      .replace(/<[^>]+>/g, " "),
+  )
+    .replace(/[ \t\u00a0]+/g, " ")
+    .replace(/ *\n[\s]*/g, "\n")
+    .trim();
+}
+
+// What "Fill in recipe" sends to the AI for a website: the recipe the site publishes when it
+// has one, which is short and exact, or else the page's text.
+export function websiteTextForAi(html: string, result: ExtractResult): string {
+  if (result.method !== "structured") return pageText(html).slice(0, MAX_AI_CHARS);
+  const d = result.draft;
+  const details = [
+    d.servings ? `Serves: ${d.servings}` : "",
+    d.prepMinutes ? `Prep time: ${d.prepMinutes} minutes` : "",
+    d.cookMinutes ? `Cook time: ${d.cookMinutes} minutes` : "",
+    d.cuisine ? `Cuisine: ${d.cuisine}` : "",
+    d.category ? `Type: ${categoryLabel(d.category)}` : "",
+  ].filter(Boolean);
+  const recipe = recipeTextForAi({
+    title: d.title,
+    description: d.description,
+    ingredients: d.ingredients.join("\n"),
+    instructions: d.instructions.join("\n"),
+    notes: "",
+  });
+  return [recipe, details.join("\n")].filter(Boolean).join("\n\n").slice(0, MAX_AI_CHARS);
 }
