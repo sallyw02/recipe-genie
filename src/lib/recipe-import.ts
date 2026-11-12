@@ -246,7 +246,7 @@ export function pageText(html: string): string {
     html
       .replace(/<!--[\s\S]*?-->/g, " ")
       .replace(/<(script|style|noscript|svg|template|nav|footer|aside)\b[\s\S]*?<\/\1>/gi, " ")
-      .replace(/<\/?(p|div|br|li|h[1-6]|tr|section|article|header|footer)\b[^>]*>/gi, "\n")
+      .replace(/<\/?(p|div|br|li|h[1-6]|tr|section|article|header)\b[^>]*>/gi, "\n")
       .replace(/<[^>]+>/g, " "),
   )
     .replace(/[ \t\u00a0]+/g, " ")

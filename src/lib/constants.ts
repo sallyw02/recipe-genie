@@ -57,6 +57,9 @@ export function guessSourceType(url: string): string {
   return "web";
 }
 
+// Shown whenever a website can't be used, so the person knows to paste the recipe instead.
+export const PASTE_INSTEAD = "Copy the recipe's text and paste it into the copied text box.";
+
 // Sites that block automatic imports, so the form asks for the copied text before trying.
 export function siteBlocksImport(url: string): boolean {
   const source = guessSourceType(url.trim());

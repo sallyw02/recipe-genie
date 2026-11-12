@@ -9,6 +9,7 @@ import {
   cuisineOf,
   CUISINES,
   guessSourceType,
+  PASTE_INSTEAD,
   siteBlocksImport,
   SOURCE_TYPES,
   sourceTypeForLink,
@@ -41,7 +42,7 @@ export const EMPTY_RECIPE: RecipeFormValues = {
 
 type FillValues = Partial<OrganizedRecipe> & Pick<OrganizedRecipe, "title" | "ingredients" | "steps" | "notes">;
 
-const COULD_NOT_OPEN = "Couldn't open that page. Try again, or copy the recipe's text into the copied text box.";
+const COULD_NOT_OPEN = `Couldn't open that page. Try again. ${PASTE_INSTEAD}`;
 
 export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveRecipe, {});
@@ -155,7 +156,7 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
         fill("", draftAsOrganized(page.draft), image);
         setFillNotice(`${res.fallback ?? res.error} The website's recipe data was used instead, so check it carefully.`);
       } else {
-        setFillNotice(`${res.fallback ?? res.error} Copy the recipe's text and paste it into the copied text box.`);
+        setFillNotice(`${res.fallback ?? res.error} ${PASTE_INSTEAD}`);
       }
     });
   }
@@ -192,9 +193,10 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
 
   const canFill = !organizing && Boolean(paste.trim() || (v.source_url.trim() && !blockedLink));
 
-  // Enter in the link box fills the recipe, instead of submitting the form before it is filled.
+  // Enter in the link box fills the recipe while the form is still hidden, instead of submitting it.
+  // Once the form shows, Enter saves as it does in any other field.
   function fillOnEnter(e: { key: string; preventDefault: () => void }) {
-    if (e.key !== "Enter" || v.id) return;
+    if (e.key !== "Enter" || v.id || showForm) return;
     e.preventDefault();
     if (canFill) fillRecipe();
   }
@@ -210,7 +212,7 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
             <div>
               <h2 className="font-semibold">Fill in from a website or a post</h2>
               <p className="text-xs text-muted">
-                Paste a recipe website&apos;s link, or copy the text of a post, PDF or note into the text box. “Fill
+                Paste a recipe website&apos;s link, or copy the text of a post, PDF or note into the copied text box. “Fill
                 in recipe” sorts it into ingredients and steps for you to check.
               </p>
             </div>
@@ -219,8 +221,8 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
               <input id="source_url" name="source_url" type="url" value={v.source_url} onChange={setLink} onKeyDown={fillOnEnter} className="input" placeholder="https://www.example.com/best-banana-bread" />
               {blockedLink && !paste.trim() && !showForm && (
                 <p className="mt-1 text-xs text-accent" role="status">
-                  RedNote and Instagram posts can&apos;t be opened by the app. Copy the post&apos;s text into the box
-                  below, and the link is still saved as the original.
+                  RedNote and Instagram posts can&apos;t be opened by the app. Copy the post&apos;s text into the copied
+                  text box below, and the link is still saved as the original.
                 </p>
               )}
             </div>

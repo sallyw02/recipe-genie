@@ -5,7 +5,17 @@ import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { aiConfigured, organizeRecipeText } from "./ai";
 import { isEmail, passwordProblem, RESET_COOKIE } from "./auth";
-import { CATEGORIES, cleanText, cuisineToSave, guessSourceType, isRowId, MEAL_SLOTS, siteBlocksImport, SOURCE_TYPES } from "./constants";
+import {
+  CATEGORIES,
+  cleanText,
+  cuisineToSave,
+  guessSourceType,
+  isRowId,
+  MEAL_SLOTS,
+  PASTE_INSTEAD,
+  siteBlocksImport,
+  SOURCE_TYPES,
+} from "./constants";
 import { plannedIngredientInputs } from "./data";
 import { addDays, formatRange, isISODate } from "./dates";
 import { sql, type Transaction } from "./db";
@@ -174,8 +184,6 @@ export interface LinkResult {
   // Why the page couldn't be used. The form asks for the copied text instead.
   error?: string;
 }
-
-const PASTE_INSTEAD = "Copy the recipe's text and paste it into the copied text box.";
 
 // Reads a recipe website for "Fill in recipe". Nothing is saved, so the person reviews the
 // filled form first, and there is no refresh().
