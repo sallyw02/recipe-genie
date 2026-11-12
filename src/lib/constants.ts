@@ -75,7 +75,7 @@ export const MEAL_SLOTS = [
 
 export type MealSlot = (typeof MEAL_SLOTS)[number]["value"];
 
-// The fixed Cuisine choices. db/migrations/0005_fixed_cuisines.sql repeats this list, so change both together.
+// The fixed Cuisine choices. Recipes saved before the list keep the cuisine they have.
 export const CUISINES = [
   "American", "Chinese", "French", "Greek", "Indian", "Italian", "Japanese", "Korean",
   "Mediterranean", "Mexican", "Middle Eastern", "Spanish", "Thai", "Vietnamese", "Other",
@@ -87,11 +87,6 @@ export type Cuisine = (typeof CUISINES)[number];
 export function cuisineOf(value: string): Cuisine | "" {
   const key = value.trim().toLowerCase();
   return CUISINES.find((c) => c.toLowerCase() === key) ?? "";
-}
-
-// The cuisine to save: a listed one, Other for anything else, or blank. Migration 0005 does the same.
-export function cuisineToSave(value: string): Cuisine | "" {
-  return value.trim() ? cuisineOf(value) || "Other" : "";
 }
 
 // IDs come from URLs and forms, and Postgres raises an error on anything outside its INTEGER range.

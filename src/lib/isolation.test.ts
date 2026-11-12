@@ -311,26 +311,27 @@ describe("changing a password", () => {
 });
 
 describe("saving a recipe", () => {
-  it("saves listed cuisines in the list's spelling and the rest as Other", async () => {
+  it("saves listed cuisines in the list's spelling and leaves an older recipe's own cuisine alone", async () => {
     session.userId = ALICE;
     const save = (cuisine: string) =>
       actions.saveRecipe({}, form({ id: alice.recipe, title: "Alice's soup", cuisine, ingredients: "2 carrots" })).catch(ignoreRedirect);
+    const cuisineNow = async () => (await data.getRecipe(alice.recipe))?.cuisine;
     await save("italian");
-    expect((await data.getRecipe(alice.recipe))?.cuisine).toBe("Italian");
-    await save("Sichuan");
-    expect((await data.getRecipe(alice.recipe))?.cuisine).toBe("Other");
+    expect(await cuisineNow()).toBe("Italian");
+    await sql`UPDATE recipes SET cuisine = 'Asian' WHERE id = ${alice.recipe}`;
+    await save("Asian");
+    expect(await cuisineNow()).toBe("Asian");
+    await save("");
+    expect(await cuisineNow()).toBe("");
     await save("French");
   });
 
-  it("maps typed-in cuisines to the fixed list in migration 0005", async () => {
-    const ids = await sql<{ id: number }[]>`
-      INSERT INTO recipes (user_id, title, cuisine)
-      VALUES (${ALICE}, 'a', ' italian '), (${ALICE}, 'b', 'Sichuan'), (${ALICE}, 'c', ''), (${ALICE}, 'd', 'MIDDLE EASTERN')
-      RETURNING id`;
-    await db.exec(fs.readFileSync(path.join(process.cwd(), "db", "migrations", "0005_fixed_cuisines.sql"), "utf8"));
-    const rows = await sql<{ cuisine: string }[]>`SELECT cuisine FROM recipes WHERE id IN ${sql(ids.map((r) => r.id))} ORDER BY id`;
-    expect(rows.map((r) => r.cuisine)).toEqual(["Italian", "Other", "", "Middle Eastern"]);
-    await sql`DELETE FROM recipes WHERE id IN ${sql(ids.map((r) => r.id))}`;
+  it("never gives a new recipe a cuisine off the list", async () => {
+    session.userId = ALICE;
+    await actions.saveRecipe({}, form({ title: "Typed in", cuisine: "Sichuan", ingredients: "1 egg" })).catch(ignoreRedirect);
+    const [row] = await sql`SELECT id, cuisine FROM recipes WHERE user_id = ${ALICE} AND title = 'Typed in'`;
+    expect(row.cuisine).toBe("");
+    await sql`DELETE FROM recipes WHERE id = ${row.id}`;
   });
 
   it("leaves tags saved before they were taken off the form", async () => {

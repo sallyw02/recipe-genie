@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   cleanText,
   cuisineOf,
-  cuisineToSave,
   isRowId,
   likePattern,
   siteBlocksImport,
@@ -99,14 +98,6 @@ describe("cuisineOf", () => {
   it("returns blank for anything not on the list", () => {
     expect(cuisineOf("Sichuan")).toBe("");
     expect(cuisineOf("")).toBe("");
-  });
-});
-
-describe("cuisineToSave", () => {
-  it("files anything off the list under Other and keeps blanks blank", () => {
-    expect(cuisineToSave("thai")).toBe("Thai");
-    expect(cuisineToSave("Asian")).toBe("Other");
-    expect(cuisineToSave("  ")).toBe("");
   });
 });
 

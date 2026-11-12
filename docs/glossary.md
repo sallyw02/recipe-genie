@@ -35,7 +35,7 @@ When a new screen or feature needs a name, add it here in the same PR.
 | Original link | The web address a recipe came from. It shows as "Original" on the recipe card and "Open original" on recipe details. | `source_url`, `sourceLink` |
 | Source | Where a recipe came from, such as My own, Website, Instagram or RedNote. Recipe details shows "From" plus the source only when there is no original link. | `source_type` |
 | Type | The kind of dish, such as Main, Side or Dessert. The screen says Type and the code says category. Fill in recipe chooses one when the text doesn't say. | `category`, `CATEGORIES` |
-| Cuisine | The cooking tradition, picked from a fixed list such as Italian or Thai, with Other for the rest. Fill in recipe chooses one when the text doesn't say. | `cuisine`, `CUISINES` |
+| Cuisine | The cooking tradition, picked from a fixed list such as Italian or Thai, with Other for the rest. Fill in recipe chooses one when the text doesn't say. Recipes saved before the list keep the cuisine they had. | `cuisine`, `CUISINES` |
 | Favorite | A recipe you starred. The Favorites chip in the gallery shows only these. | `favorite` |
 
 ## Planner

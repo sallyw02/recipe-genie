@@ -62,7 +62,7 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   };
 
   const parsed = useMemo(() => parseIngredientBlock(v.ingredients), [v.ingredients]);
-  // A cuisine saved before the list was fixed stays shown until it is changed. Saving files it under Other.
+  // A cuisine saved before the list was fixed stays selectable, and saving leaves it as it is.
   const cuisineOptions: string[] = v.cuisine && !cuisineOf(v.cuisine) ? [...CUISINES, v.cuisine] : [...CUISINES];
   // A new recipe shows the full form once it has been filled in, or the person chose a blank one.
   const [showForm, setShowForm] = useState(Boolean(initial.id));

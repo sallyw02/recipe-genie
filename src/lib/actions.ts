@@ -8,7 +8,7 @@ import { isEmail, passwordProblem, RESET_COOKIE } from "./auth";
 import {
   CATEGORIES,
   cleanText,
-  cuisineToSave,
+  cuisineOf,
   guessSourceType,
   isRowId,
   MEAL_SLOTS,
@@ -142,13 +142,17 @@ export async function saveRecipe(_prev: FormState, fd: FormData): Promise<FormSt
   if (!title) return { error: "Give the recipe a title." };
 
   const sourceUrl = str(fd, "source_url", 2000);
+  // Only a listed cuisine or a blank is written. Anything else is an older recipe's own cuisine,
+  // shown in the menu so editing keeps it, and it is left as saved.
+  const typedCuisine = str(fd, "cuisine", 60);
+  const cuisine = cuisineOf(typedCuisine);
   const values = {
     title,
     description: str(fd, "description"),
     source_type: oneOf(str(fd, "source_type"), SOURCE_TYPES, sourceUrl ? guessSourceType(sourceUrl) : "manual"),
     source_url: sourceUrl,
     image_url: str(fd, "image_url", 2000),
-    cuisine: cuisineToSave(str(fd, "cuisine", 60)),
+    ...(cuisine || !typedCuisine ? { cuisine } : {}),
     category: oneOf(str(fd, "category"), CATEGORIES, ""),
     servings: int(fd, "servings"),
     prep_minutes: int(fd, "prep_minutes"),
