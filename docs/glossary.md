@@ -1,0 +1,71 @@
+# Glossary
+
+These are the shared names for Recipe Genie's screens and the things on them. Use them in issues, PRs and conversations so everyone means the same thing. The last column gives the name in the code when it differs from the word on screen.
+
+When a new screen or feature needs a name, add it here in the same PR.
+
+## Getting around
+
+| Term | What it means | In the code |
+| --- | --- | --- |
+| Tab | One of the four links in the top bar: Home, Recipes, Planner and Shopping. | `nav.tsx` |
+| Profile button | The round face in the top right corner. It opens the Profile page, where you see your email and log out. | `/profile` |
+| Home page | The page under the Home tab. It has the "Shop for next week" banner, the "Save a recipe" and "Plan the week" quick links, and the next 7 days strip. | `/`, `Dashboard` |
+| Next 7 days strip | The row of seven day boxes on the Home page that shows what is planned from today onward. | `getDashboard` |
+| Account | Each person's private login. Nobody can see another account's recipes, plans or lists. | `session.ts` |
+
+## Recipes
+
+| Term | What it means | In the code |
+| --- | --- | --- |
+| Recipe gallery | The page under the Recipes tab. It shows every saved recipe as a grid of recipe cards, with the gallery filters above. | `/recipes`, `RecipeLibrary` |
+| Gallery filters | The search box, cuisine menu, type chips, Favorites chip and tag chips above the gallery. They can be combined, and "Clear" resets them. | `RecipeFilters` |
+| Recipe card | One tile in the recipe gallery. It shows the photo, title, favorite star, a summary line with cuisine, type, total time and ingredient count, up to three tags, and an "Original" link. Clicking the card opens recipe details. | `RecipeCard` |
+| Recipe details | The full page for one recipe, opened by clicking a recipe card. It has the recipe header, ingredients, steps, notes and the side panel. | `/recipes/[id]`, `RecipeView` |
+| Recipe header | The top of recipe details: photo, title, "Open original" button, summary line, description, tags, and the Favorite, Edit and Delete buttons. | |
+| Servings scaler | The Serves control above the ingredients on recipe details. Its minus and plus buttons rescale the amounts shown, without changing the saved recipe. | `IngredientList` |
+| Side panel | The two boxes beside the ingredients on recipe details. "Plan it" puts the recipe on the meal planner, and "Add to a shopping list" copies its ingredients into a saved list. | `AddMealForm`, `addRecipeToList` |
+| Add a recipe page | The page behind the "+ Add recipe" button. It offers website import at the top and manual entry below. | `/recipes/new` |
+| Website import | Pasting a recipe site's address into "Import from a recipe website". It is rule-based and reads the recipe data the site publishes. | `importRecipeFromUrl`, `recipe-import.ts` |
+| Manual entry | The box for recipes from Instagram, RedNote, PDFs or your own notes. You add the link to the original post and paste the caption. | `RecipeForm` |
+| Caption | The text pasted into manual entry, in any format. | `paste` |
+| Organize with AI | The button in manual entry that sends the caption to Claude Haiku and fills in the recipe form. If AI is unavailable, the caption is sorted by headings like "Ingredients" and "Method" instead. There is a daily limit. | `recipe-ai.ts`, `ai.ts`, `recipe-text.ts` |
+| Reorganize with AI | The same idea on the edit page. It rewrites the existing ingredients, steps and notes one per line, and nothing is saved until "Save changes". | `reorganizeWithAi` |
+| Recipe form | The fields from Title to Photo URL, used on both the add a recipe page and the edit page. | `RecipeForm` |
+| Edit page | The page behind the Edit button on recipe details. | `/recipes/[id]/edit` |
+| Original link | The web address a recipe came from. It shows as "Original" on the recipe card and "Open original" on recipe details. | `source_url`, `sourceLink` |
+| Source | Where a recipe came from, such as My own, Website, Instagram or RedNote. Recipe details shows "From" plus the source only when there is no original link. | `source_type` |
+| Type | The kind of dish, such as Main, Side or Dessert. The screen says Type and the code says category. | `category`, `CATEGORIES` |
+| Cuisine | The cooking tradition, such as Italian or Thai. You can pick a common one or type your own. | `cuisine` |
+| Tags | Free words you add to a recipe, such as "weeknight" or "spicy". Clicking a tag on recipe details filters the gallery by it. | `tags` |
+| Favorite | A recipe you starred. The Favorites chip in the gallery shows only these. | `favorite` |
+
+## Planner
+
+| Term | What it means | In the code |
+| --- | --- | --- |
+| Meal planner | The page under the Planner tab. It shows one week at a time, Monday to Sunday, with arrows to move between weeks. | `/plan`, `Planner` |
+| Day column | One of the seven columns in the meal planner. Today's column is tinted. | |
+| Meal slot | A row within a day: Breakfast, Lunch, Dinner or Snack / Baking. | `slot`, `MEAL_SLOTS` |
+| Planned meal | One entry in a meal slot. A recipe meal links to recipe details and counts toward shopping. | `meal_plan` |
+| Free-text meal | A planned meal with only a name, such as "Eat out", and no recipe. It adds nothing to shopping and appears in grey italics. | `recipe_id` is null |
+| Add meal box | The form that opens from a meal slot's add button. You search your recipes, or type a new name with ingredients to save it as a new recipe and plan it at once. | `AddMealButton`, `AddMealForm`, `addMeal` |
+| Planned servings | How many servings a planned meal is for. When it differs from the recipe, the slot shows it as "×4". | `servings` |
+| Copy last week | The button that copies every planned meal from the previous week into the week on screen. | `copyWeek` |
+
+## Shopping
+
+| Term | What it means | In the code |
+| --- | --- | --- |
+| Shopping page | The page under the Shopping tab. Saved lists are at the top and the list builder is below. | `/shopping` |
+| List builder | The "Build a list from your meal plan" box. You choose a date range with the This week, Next week or Next 2 weeks chips, or with From and To dates. | |
+| List preview | The added-up, aisle-grouped list for the chosen dates, before it is saved. Changes here stay on this screen until you click "Save as shopping list". | `PlanPreview`, `getPlannedShopping`, `aggregateIngredients` |
+| Saved list | A shopping list you saved. It has its own page where you rename it, check off items and add more. | `/shopping/[id]`, `ShoppingListView` |
+| Aisle | A group heading on a list, such as Produce or Dairy. | `AISLES` |
+| Item | One line on a list. It shows the ingredient name, the added-up amount, and below it the names of the recipes that need it. | `ShoppingItem`, `sources` |
+| Pantry staple | A common ingredient most kitchens already have, such as salt or oil. Staples start in "Probably have already". | `staples.ts`, ADR 0001 |
+| Have it | The button on an item that leaves it off this list only, because you already have it. | `have` |
+| Probably have already | The folded section at the bottom of a list preview or saved list. It holds pantry staples and items marked "Have it". | `isFolded` |
+| Add back | The button that moves an item from "Probably have already" back onto the list. | `keep` |
+| Checked item | An item you ticked off on a saved list. "Clear checked" removes all of them. | `checked` |
+| Edit mode | What "Edit list" turns on for a saved list. Each item gets pencil and trash buttons, which stay hidden otherwise to keep the list easy to scan. | `editMode` |
