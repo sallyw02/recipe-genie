@@ -285,17 +285,32 @@ export async function addMeal(_prev: FormState, fd: FormData): Promise<FormState
   const date = str(fd, "date");
   const slot = oneOf(str(fd, "slot"), MEAL_SLOTS, "");
   const recipeId = int(fd, "recipe_id");
-  const customTitle = str(fd, "custom_title", 200);
   const servings = int(fd, "servings");
   if (!isISODate(date)) return { error: "Pick a date." };
   if (!slot) return { error: "Pick a meal." };
-  if (!recipeId && !customTitle) return { error: "Choose a recipe or type what you're having." };
-  if (recipeId && !(await sql`SELECT 1 FROM recipes WHERE id = ${recipeId} AND user_id = ${userId}`).length) {
-    return { error: "Recipe not found." };
+
+  if (recipeId) {
+    if (!(await sql`SELECT 1 FROM recipes WHERE id = ${recipeId} AND user_id = ${userId}`).length) {
+      return { error: "Recipe not found." };
+    }
+    await sql`INSERT INTO meal_plan (user_id, date, slot, recipe_id, servings)
+              VALUES (${userId}, ${date}, ${slot}, ${recipeId}, ${servings})`;
+    refresh();
+    return {};
   }
 
-  await sql`INSERT INTO meal_plan (user_id, date, slot, recipe_id, custom_title, servings)
-            VALUES (${userId}, ${date}, ${slot}, ${recipeId}, ${recipeId ? null : customTitle}, ${servings})`;
+  // A new dish typed in the planner: saved as a recipe and planned in one step.
+  const title = str(fd, "title", 200);
+  const ingredients = str(fd, "ingredients");
+  if (!title) return { error: "Choose a recipe or name a new one." };
+  if (!parseIngredientBlock(ingredients).length) return { error: "Add at least one ingredient." };
+  await sql.begin(async (tx) => {
+    const [{ id }] = await tx<{ id: number }[]>`
+      INSERT INTO recipes (user_id, title, servings) VALUES (${userId}, ${title}, ${servings}) RETURNING id`;
+    await writeIngredients(tx, id, ingredients);
+    await tx`INSERT INTO meal_plan (user_id, date, slot, recipe_id, servings)
+             VALUES (${userId}, ${date}, ${slot}, ${id}, ${servings})`;
+  });
   refresh();
   return {};
 }

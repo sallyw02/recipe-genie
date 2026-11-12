@@ -259,6 +259,33 @@ describe("private data", () => {
   });
 });
 
+describe("adding a new dish from the planner", () => {
+  const DAY = "2026-12-01";
+
+  it("saves it as a recipe and plans it, so its ingredients reach the shopping list", async () => {
+    session.userId = ALICE;
+    const result = await actions.addMeal({}, form({ date: DAY, slot: "lunch", title: "Tomato eggs", ingredients: "3 eggs\n2 tomatoes", servings: 2 }));
+    expect(result).toEqual({});
+
+    const [recipe] = await sql`SELECT id, title, servings FROM recipes WHERE user_id = ${ALICE} AND title = 'Tomato eggs'`;
+    expect(recipe.servings).toBe(2);
+    const [meal] = await sql`SELECT recipe_id, custom_title FROM meal_plan WHERE user_id = ${ALICE} AND date = ${DAY}`;
+    expect(meal).toEqual({ recipe_id: recipe.id, custom_title: null });
+
+    const names = (await data.plannedIngredientInputs(DAY, DAY)).map((i) => i.name).sort();
+    expect(names).toEqual(["eggs", "tomatoes"]);
+  });
+
+  it("needs ingredients, and a name, before saving anything", async () => {
+    session.userId = ALICE;
+    const before = await sql`SELECT COUNT(*)::int AS n FROM recipes WHERE user_id = ${ALICE}`;
+    expect(await actions.addMeal({}, form({ date: DAY, slot: "dinner", title: "Leftovers" }))).toEqual({ error: "Add at least one ingredient." });
+    expect(await actions.addMeal({}, form({ date: DAY, slot: "dinner", ingredients: "1 onion" }))).toEqual({ error: "Choose a recipe or name a new one." });
+    expect(await sql`SELECT COUNT(*)::int AS n FROM recipes WHERE user_id = ${ALICE}`).toEqual(before);
+    expect(await sql`SELECT 1 FROM meal_plan WHERE user_id = ${ALICE} AND slot = 'dinner' AND date = ${DAY}`).toHaveLength(0);
+  });
+});
+
 describe("changing a password", () => {
   const change = () => actions.updatePassword({}, form({ password: "new-password", confirm: "new-password" }));
 

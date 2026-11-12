@@ -43,8 +43,8 @@ export function AddMealForm({ recipes, recipeId, defaultServings, date, slot = "
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                name="custom_title"
-                placeholder="Search recipes, or type e.g. “Leftovers”"
+                name="title"
+                placeholder="Search recipes, or name a new one"
                 className="input"
                 autoFocus
               />
@@ -59,6 +59,19 @@ export function AddMealForm({ recipes, recipeId, defaultServings, date, slot = "
                     </li>
                   ))}
                 </ul>
+              )}
+              {query.trim() && (
+                <div className="mt-3">
+                  <label className="label" htmlFor="quick-ingredients">Ingredients, one per line</label>
+                  <textarea
+                    id="quick-ingredients"
+                    name="ingredients"
+                    rows={4}
+                    placeholder={"2 eggs\n3 tomatoes\n1 tbsp sugar"}
+                    className="input"
+                  />
+                  <p className="mt-1 text-xs text-muted">Saved as a new recipe. Add steps or a link later from Recipes.</p>
+                </div>
               )}
             </>
           )}
