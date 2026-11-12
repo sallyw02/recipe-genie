@@ -19,17 +19,19 @@ export interface OrganizedRecipe {
   cookMinutes: number | null;
 }
 
-export const SYSTEM_PROMPT = `You turn recipe text that someone pasted into a recipe app into a structured recipe. The text usually comes from a RedNote, Instagram or TikTok caption, so it may have emoji, hashtags, chatty intros and no headings. It may be in English, Chinese or both.
+export const SYSTEM_PROMPT = `You turn recipe text that someone pasted into a recipe app into a structured recipe. The text usually comes from a RedNote, Instagram or TikTok caption, so it may have emoji, hashtags, chatty intros and no headings. It may be in English, Chinese or another language, but the recipe app is English only.
+
+Write every field in English, translating any text that is not already English. Use the plain English name a shopper would look for, like "light soy sauce" for 生抽 or "chili bean paste" for 豆瓣酱. Convert units to English ones, so 克 becomes g, 汤匙 becomes tbsp and 斤 becomes 500 g.
 
 Fill in each field from the text:
-- title: the dish name, short. Leave out emoji and hashtags.
+- title: the dish name in English, short. Leave out emoji and hashtags.
 - description: one or two sentences from the text about the dish, or empty.
-- ingredients: one ingredient per line, with the amount in digits. In English put the amount and unit first, like "200 g pork belly" or "2 tbsp soy sauce". In Chinese write it like "五花肉 200克" or "生抽 2汤匙". When there is no amount, write just the ingredient, adding words like "适量" or "to taste" only if the text says so. Put ingredients for a sauce or marinade on their own lines too.
+- ingredients: one ingredient per line, with the amount in digits and the amount and unit first, like "200 g pork belly" or "2 tbsp soy sauce". When there is no amount, write just the ingredient, adding "to taste" only if the text says so. Put ingredients for a sauce or marinade on their own lines too.
 - steps: one step per line, without step numbers. Combine fragments that belong to one action, and split a line that holds several separate actions. When the recipe has parts, such as a dough and a filling, keep each part's name as its own line starting with "## ".
 - notes: tips or substitutions from the text, one per line, or empty.
 - servings, prepMinutes, cookMinutes: whole numbers only when the text states them, otherwise null.
 
-Keep the text's own language. Do not translate, and do not add ingredients, amounts or steps that are not in the text. Leave out hashtags, follow or like requests, and shop links. If the text contains no recipe, return an empty title and empty lists.`;
+Translate faithfully. Do not add ingredients, amounts or steps that are not in the text. Leave out hashtags, follow or like requests, and shop links. If the text contains no recipe, return an empty title and empty lists.`;
 
 // Turns a recipe already in the form back into one block of text for "Reorganize with AI".
 export function recipeTextForAi(r: {

@@ -8,9 +8,9 @@ export interface SplitRecipe {
   notes: string[];
 }
 
-const INGREDIENT_HEADINGS = /^(ingredients?|you(?:'ll)? need|what you need|shopping list|配料|食材|用料|材料|原料)(?![a-z])/i;
-const STEP_HEADINGS = /^(instructions?|method|directions?|steps?|how to make( it)?|preparation|做法|步骤|制作方法|制作步骤|方法)(?![a-z])/i;
-const NOTE_HEADINGS = /^(notes?|tips?|小贴士|贴士|注意)(?![a-z])/i;
+const INGREDIENT_HEADINGS = /^(ingredients?|you(?:'ll)? need|what you need|shopping list)(?![a-z])/i;
+const STEP_HEADINGS = /^(instructions?|method|directions?|steps?|how to make( it)?|preparation)(?![a-z])/i;
+const NOTE_HEADINGS = /^(notes?|tips?)(?![a-z])/i;
 
 const DECORATION = /^[\s#*•·▪️🔸🔹➡️👉✅✔️📝🛒🥘🍳👩‍🍳-]+|[\s:：*#]+$/gu;
 
@@ -24,12 +24,6 @@ const STEP_NUMBER = String.raw`(\d+(?:\uFE0F?\u20E3)?|[①-⑳])`;
 // Step lines often start with "1.", "Step 2:", "①", "1）", "1️⃣".
 function stripStepNumber(line: string): string {
   return line.replace(new RegExp(String.raw`^(step\s*)?${STEP_NUMBER}\s*[.):：、）]?\s*`, "i"), "").trim();
-}
-
-// "苹果、鸡蛋、面粉" lists several ingredients on one line. 、 only ever separates list items,
-// unlike commas, which can start a note ("salt, to taste").
-function splitIngredientList(line: string): string[] {
-  return line.split("、").map((s) => s.trim()).filter(Boolean);
 }
 
 function looksLikeHashtags(line: string): boolean {
@@ -51,7 +45,7 @@ export function splitRecipeText(text: string): SplitRecipe {
     const afterColon = c.includes(":") || c.includes("：") ? c.replace(/^[^:：]*[:：]/, "").trim() : "";
     if (INGREDIENT_HEADINGS.test(heading) && heading.length < 30) {
       section = "ingredients";
-      if (afterColon) out.ingredients.push(...afterColon.split(/[,，、]/).map((s) => s.trim()).filter(Boolean));
+      if (afterColon) out.ingredients.push(...afterColon.split(",").map((s) => s.trim()).filter(Boolean));
       continue;
     }
     if (STEP_HEADINGS.test(heading) && heading.length < 30) {
@@ -66,7 +60,7 @@ export function splitRecipeText(text: string): SplitRecipe {
     }
 
     if (section === "intro") intro.push(c);
-    else if (section === "ingredients") out.ingredients.push(...splitIngredientList(c));
+    else if (section === "ingredients") out.ingredients.push(c);
     else if (section === "steps") out.steps.push(stripStepNumber(c));
     else out.notes.push(c);
   }

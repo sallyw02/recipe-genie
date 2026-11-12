@@ -13,52 +13,46 @@ interface UnitDef {
 }
 
 const VOLUME: Record<string, [string[], number, System]> = {
-  tsp: [["tsp", "tsps", "teaspoon", "teaspoons", "t", "茶匙", "小勺", "小匙"], 4.92892, "us"],
-  tbsp: [["tbsp", "tbsps", "tbs", "tablespoon", "tablespoons", "T", "汤匙", "大勺", "大匙"], 14.7868, "us"],
-  cup: [["cup", "cups", "c", "杯"], 236.588, "us"],
+  tsp: [["tsp", "tsps", "teaspoon", "teaspoons", "t"], 4.92892, "us"],
+  tbsp: [["tbsp", "tbsps", "tbs", "tablespoon", "tablespoons", "T"], 14.7868, "us"],
+  cup: [["cup", "cups", "c"], 236.588, "us"],
   "fl oz": [["fl oz", "fl. oz", "fluid ounce", "fluid ounces"], 29.5735, "us"],
   pint: [["pint", "pints", "pt"], 473.176, "us"],
   quart: [["quart", "quarts", "qt"], 946.353, "us"],
   gallon: [["gallon", "gallons", "gal"], 3785.41, "us"],
-  ml: [["ml", "mls", "milliliter", "milliliters", "millilitre", "millilitres", "毫升"], 1, "metric"],
-  l: [["l", "liter", "liters", "litre", "litres", "升"], 1000, "metric"],
+  ml: [["ml", "mls", "milliliter", "milliliters", "millilitre", "millilitres"], 1, "metric"],
+  l: [["l", "liter", "liters", "litre", "litres"], 1000, "metric"],
 };
 
 const MASS: Record<string, [string[], number, System]> = {
   mg: [["mg", "milligram", "milligrams"], 0.001, "metric"],
-  g: [["g", "gr", "gram", "grams", "gramme", "grammes", "克"], 1, "metric"],
-  kg: [["kg", "kgs", "kilogram", "kilograms", "千克", "公斤"], 1000, "metric"],
+  g: [["g", "gr", "gram", "grams", "gramme", "grammes"], 1, "metric"],
+  kg: [["kg", "kgs", "kilogram", "kilograms"], 1000, "metric"],
   oz: [["oz", "ounce", "ounces"], 28.3495, "us"],
   lb: [["lb", "lbs", "pound", "pounds"], 453.592, "us"],
-  // Chinese market units.
-  jin: [["斤"], 500, "metric"],
-  liang: [["两"], 50, "metric"],
 };
 
 // Units that can't be converted to each other; they aggregate only with themselves.
 const COUNT_UNITS: Record<string, string[]> = {
-  clove: ["clove", "cloves", "瓣"],
-  can: ["can", "cans", "tin", "tins", "罐"],
-  slice: ["slice", "slices", "片"],
-  bunch: ["bunch", "bunches", "把"],
+  clove: ["clove", "cloves"],
+  can: ["can", "cans", "tin", "tins"],
+  slice: ["slice", "slices"],
+  bunch: ["bunch", "bunches"],
   pinch: ["pinch", "pinches"],
   dash: ["dash", "dashes"],
   sprig: ["sprig", "sprigs"],
   stick: ["stick", "sticks"],
-  package: ["package", "packages", "pkg", "packet", "packets", "pack", "packs", "包", "袋"],
+  package: ["package", "packages", "pkg", "packet", "packets", "pack", "packs"],
   head: ["head", "heads"],
   handful: ["handful", "handfuls"],
   jar: ["jar", "jars"],
-  bottle: ["bottle", "bottles", "瓶"],
+  bottle: ["bottle", "bottles"],
   sheet: ["sheet", "sheets"],
   stalk: ["stalk", "stalks"],
   bag: ["bag", "bags"],
-  box: ["box", "boxes", "盒"],
-  piece: ["piece", "pieces", "pc", "pcs", "块"],
+  box: ["box", "boxes"],
+  piece: ["piece", "pieces", "pc", "pcs"],
 };
-
-// Counters that just mean "each" (e.g. 鸡蛋 2个 → 2 eggs).
-const EACH_WORDS = new Set(["个", "只", "颗", "根", "条", "粒", "枚"]);
 
 const UNIT_ALIASES = new Map<string, UnitDef>();
 for (const [canonical, [aliases, toBase, system]] of Object.entries(VOLUME)) {
@@ -87,7 +81,7 @@ const UNICODE_FRACTIONS: Record<string, string> = {
 const NUM = String.raw`(?:\d+\s+\d+\/\d+|\d+\/\d+|\d*\.\d+|\d+)`;
 const RANGE = String.raw`(${NUM})(?:\s*(?:-|–|—|~|to)\s*(${NUM}))?`;
 const SIZE_WORDS = /^(large|medium|small|extra[- ]large|big|whole)\s+/i;
-const TO_TASTE = /\b(to taste|as needed|for serving|for garnish|optional)\b|适量|少许|少量|若干/i;
+const TO_TASTE = /\b(to taste|as needed|for serving|for garnish|optional)\b/i;
 
 export function parseNumber(s: string): number {
   s = s.trim();
@@ -122,26 +116,18 @@ function normalizeText(line: string): string {
 }
 
 // Tries to read a unit from the start of `rest`, preferring two-word units like "fl oz".
-function takeUnit(rest: string): { unit: UnitDef | null; each: boolean; rest: string } {
+function takeUnit(rest: string): { unit: UnitDef | null; rest: string } {
   const twoWord = rest.match(/^([a-zA-Z.]+\s+[a-zA-Z.]+)\b\s*(.*)$/);
   if (twoWord) {
     const u = lookupUnit(twoWord[1]);
-    if (u) return { unit: u, each: false, rest: twoWord[2] };
+    if (u) return { unit: u, rest: twoWord[2] };
   }
-  // Latin unit word, or a run of CJK characters (units glue onto names in Chinese).
-  const word = rest.match(/^([a-zA-Z.]+)(?:\s+|$)(.*)$/) ?? rest.match(/^([^\sa-zA-Z\d]{1,2}?)(.*)$/);
+  const word = rest.match(/^([a-zA-Z.]+)(?:\s+|$)(.*)$/);
   if (word) {
-    if (EACH_WORDS.has(word[1])) return { unit: null, each: true, rest: word[2] };
     const u = lookupUnit(word[1]);
-    if (u) return { unit: u, each: false, rest: word[2] };
+    if (u) return { unit: u, rest: word[2] };
   }
-  // CJK two-character units like 毫升, 公斤, 汤匙.
-  const cjk = rest.match(/^([^\sa-zA-Z\d]{2})(.*)$/);
-  if (cjk) {
-    const u = lookupUnit(cjk[1]);
-    if (u) return { unit: u, each: false, rest: cjk[2] };
-  }
-  return { unit: null, each: false, rest };
+  return { unit: null, rest };
 }
 
 function splitNameNote(text: string, notes: string[]): string {
@@ -190,10 +176,10 @@ export function parseIngredientLine(line: string): ParsedIngredient {
     unitDef = u.unit;
     name = splitNameNote(u.rest, notes);
   } else {
-    // Trailing quantity, common in Chinese recipes and captions: "面粉 200g", "鸡蛋2个".
+    // Trailing quantity, common in captions: "Flour 200g", "Eggs 2".
     const trail = s.match(new RegExp(`^(.*?[^\\d\\s./])\\s*${RANGE}\\s*([^\\d\\s]{0,12})$`));
     const u = trail ? takeUnit(trail[4]) : null;
-    if (trail && u && u.rest.trim() === "" && (u.unit || u.each || trail[4] === "")) {
+    if (trail && u && u.rest.trim() === "" && (u.unit || trail[4] === "")) {
       quantity = parseNumber(trail[3] ?? trail[2]);
       unitDef = u.unit;
       name = splitNameNote(trail[1], notes);
@@ -426,20 +412,18 @@ const AISLE_KEYWORDS: Record<Exclude<Aisle, "Other">, string[]> = {
     "courgette", "eggplant", "aubergine", "broccoli", "cauliflower", "cabbage", "bok choy", "celery",
     "avocado", "kale", "corn", "pea", "bean sprout", "squash", "pumpkin", "sweet potato", "pear",
     "peach", "mango", "pineapple", "grape", "herb", "thyme", "rosemary", "lemongrass", "radish",
-    "beet", "arugula", "asparagus", "green bean", "fennel", "葱", "姜", "蒜", "番茄", "西红柿", "土豆",
-    "胡萝卜", "青菜", "白菜", "香菜", "洋葱", "蘑菇", "黄瓜", "辣椒", "柠檬",
+    "beet", "arugula", "asparagus", "green bean", "fennel",
   ],
   "Meat & Seafood": [
     "chicken", "beef", "pork", "lamb", "bacon", "sausage", "turkey", "ham", "steak", "mince",
     "ground meat", "fish", "salmon", "shrimp", "prawn", "tuna", "cod", "scallop", "crab", "squid",
-    "duck", "rib", "猪肉", "牛肉", "鸡", "虾", "鱼", "排骨", "五花肉",
+    "duck", "rib",
   ],
   "Dairy, Eggs & Tofu": [
     "milk", "butter", "cheese", "cream", "yogurt", "yoghurt", "egg", "parmesan", "mozzarella",
-    "ricotta", "mascarpone", "buttermilk", "sour cream", "crème fraîche", "tofu", "鸡蛋", "蛋",
-    "牛奶", "黄油", "奶油", "豆腐", "芝士",
+    "ricotta", "mascarpone", "buttermilk", "sour cream", "crème fraîche", "tofu",
   ],
-  Bakery: ["bread", "bun", "tortilla", "pita", "baguette", "brioche", "naan", "wrap", "dinner roll", "bread roll", "bagel", "croissant", "面包"],
+  Bakery: ["bread", "bun", "tortilla", "pita", "baguette", "brioche", "naan", "wrap", "dinner roll", "bread roll", "bagel", "croissant"],
   Pantry: [
     "oil", "vinegar", "sauce", "stock", "broth", "paste", "flour", "sugar", "rice", "pasta",
     "noodle", "spaghetti", "bean", "lentil", "chickpea", "baking soda", "baking powder", "yeast",
@@ -447,13 +431,13 @@ const AISLE_KEYWORDS: Record<Exclude<Aisle, "Other">, string[]> = {
     "soy", "mirin", "sesame", "coconut milk", "peanut butter", "chocolate", "cocoa", "jam",
     "mustard", "ketchup", "mayonnaise", "mayo", "tomato paste", "canned", "chicken stock",
     "chicken broth", "beef stock", "beef broth", "vegetable stock", "breadcrumb", "panko",
-    "gelatin", "raisin", "seed", "chia", "olive", "crushed tomato", "diced tomato", "tomato sauce", "coconut", "tahini", "gochujang", "miso", "fish sauce", "面粉", "糖", "米", "面", "酱油", "生抽", "老抽", "醋", "油", "淀粉", "蚝油",
+    "gelatin", "raisin", "seed", "chia", "olive", "crushed tomato", "diced tomato", "tomato sauce", "coconut", "tahini", "gochujang", "miso", "fish sauce",
   ],
   "Spices & Seasonings": [
     "salt", "pepper", "black pepper", "white pepper", "cumin", "paprika", "cinnamon", "oregano",
     "nutmeg", "turmeric", "chili flake", "chili powder", "garlic powder", "onion powder",
     "five spice", "star anise", "bay leaf", "vanilla", "clove", "cardamom", "curry powder",
-    "seasoning", "msg", "masala", "garam masala", "chili oil", "盐", "胡椒", "花椒", "八角", "桂皮", "五香粉", "鸡精",
+    "seasoning", "msg", "masala", "garam masala", "chili oil",
   ],
   Frozen: ["frozen", "ice cream", "puff pastry"],
 };

@@ -145,7 +145,7 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
             <p className="mt-2 text-xs text-muted">
               Paste an Instagram or RedNote caption, or text copied from a PDF, in any format. “Organize with AI”
               sorts it into ingredients and steps, and you can tidy up after. If AI isn&apos;t available, it&apos;s
-              sorted by headings like “Ingredients” / “食材” and “Method” / “做法” instead.
+              sorted by headings like “Ingredients” and “Method” instead.
             </p>
             <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="input mt-3 font-mono text-xs" placeholder={"Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic\nMethod:\n1. Boil noodles…"} />
             <button type="button" onClick={organizeWithAi} disabled={!paste.trim() || organizing} className="btn btn-primary mt-2">
@@ -190,7 +190,7 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
               readOnly={organizing} onChange={set("ingredients")}
               rows={12}
               className="input font-mono text-xs leading-relaxed"
-              placeholder={"2 cups flour\n1 tsp salt\n3 large eggs\n鸡蛋 2个"}
+              placeholder={"2 cups flour\n1 tsp salt\n3 large eggs"}
             />
           </div>
           <div>

@@ -21,27 +21,27 @@ Method
     expect(r.notes).toEqual(["Weeknight favourite!"]);
   });
 
-  it("splits a RedNote-style Chinese caption", () => {
-    const r = splitRecipeText(`番茄炒蛋
-食材：番茄2个、鸡蛋3个
-做法：
-① 鸡蛋打散
-② 番茄切块`);
-    expect(r.title).toBe("番茄炒蛋");
-    expect(r.ingredients).toEqual(["番茄2个", "鸡蛋3个"]);
-    expect(r.steps).toEqual(["鸡蛋打散", "番茄切块"]);
+  it("reads a comma list after the heading and strips circled step numbers", () => {
+    const r = splitRecipeText(`Tomato egg stir-fry
+Ingredients: 2 tomatoes, 3 eggs
+Method:
+① Beat the eggs
+② Cut the tomatoes`);
+    expect(r.title).toBe("Tomato egg stir-fry");
+    expect(r.ingredients).toEqual(["2 tomatoes", "3 eggs"]);
+    expect(r.steps).toEqual(["Beat the eggs", "Cut the tomatoes"]);
   });
 
-  it("splits a 、 list under the heading and strips keycap step numbers", () => {
-    const r = splitRecipeText(`食材：
-苹果、鸡蛋、面粉、黑芝麻
+  it("strips keycap step numbers", () => {
+    const r = splitRecipeText(`Ingredients:
+1 apple
 \t
-做法：
-1️⃣准备一个苹果一颗鸡蛋，将苹果切成苹果丁
-2️⃣倒入两勺面粉，打入一颗鸡蛋
-10️⃣空气炸锅180度烤15分钟`);
-    expect(r.ingredients).toEqual(["苹果", "鸡蛋", "面粉", "黑芝麻"]);
-    expect(r.steps).toEqual(["准备一个苹果一颗鸡蛋，将苹果切成苹果丁", "倒入两勺面粉，打入一颗鸡蛋", "空气炸锅180度烤15分钟"]);
+Method:
+1️⃣Dice the apple
+2️⃣Add two spoons of flour
+10️⃣Air fry at 180 degrees for 15 minutes`);
+    expect(r.ingredients).toEqual(["1 apple"]);
+    expect(r.steps).toEqual(["Dice the apple", "Add two spoons of flour", "Air fry at 180 degrees for 15 minutes"]);
   });
 
   it("keeps an English ingredient with a comma as one line", () => {
