@@ -30,6 +30,18 @@ export function sourceLabel(value: string | null | undefined): string {
   return SOURCE_TYPES.find((s) => s.value === value)?.label ?? "Other";
 }
 
+// The saved link, only when it is a web address, so a stored "javascript:" value never becomes a link.
+export function sourceLink(url: string | null | undefined): string {
+  return url && /^https?:\/\//i.test(url.trim()) ? url.trim() : "";
+}
+
+// Button text for the link back to where a recipe came from.
+export function sourceLinkLabel(sourceType: string | null | undefined): string {
+  if (sourceType === "instagram" || sourceType === "rednote") return `Open original on ${sourceLabel(sourceType)}`;
+  if (sourceType === "video") return "Open original video";
+  return "Open original recipe";
+}
+
 export function guessSourceType(url: string): string {
   let host = "";
   try {

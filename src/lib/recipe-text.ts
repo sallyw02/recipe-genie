@@ -81,3 +81,16 @@ export function splitRecipeText(text: string): SplitRecipe {
   out.notes.unshift(...intro.slice(1));
   return out;
 }
+
+// A web address inside pasted text, such as the xhslink.com link in RedNote's share text.
+// Stops at spaces and at the full-width punctuation that often follows it in Chinese captions.
+const LINK = /https?:\/\/[^\s<>"'，。！？、）】]+/i;
+
+// Pulls the first link out of pasted text, so it can be saved as the recipe's source
+// instead of being dropped or left in the notes as plain text.
+export function extractLink(text: string): { link: string; text: string } {
+  const match = text.match(LINK);
+  if (!match) return { link: "", text };
+  const link = match[0].replace(/[.,;:!?)\]]+$/, "");
+  return { link, text: text.replace(link, "").replace(/[ \t]+$/gm, "").trim() };
+}

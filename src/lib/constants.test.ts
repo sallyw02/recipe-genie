@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanText, isRowId, likePattern, storableInt } from "./constants";
+import { cleanText, isRowId, likePattern, sourceLink, sourceLinkLabel, storableInt } from "./constants";
 
 describe("isRowId", () => {
   it("accepts IDs Postgres can store", () => {
@@ -47,5 +47,27 @@ describe("likePattern", () => {
 
   it("removes NUL characters", () => {
     expect(likePattern("e\0gg")).toBe("%egg%");
+  });
+});
+
+describe("sourceLink", () => {
+  it("keeps web addresses", () => {
+    expect(sourceLink(" http://xhslink.com/o/AbC123 ")).toBe("http://xhslink.com/o/AbC123");
+    expect(sourceLink("https://www.example.com/pie")).toBe("https://www.example.com/pie");
+  });
+
+  it("drops anything that is not a web address", () => {
+    expect(sourceLink("javascript:alert(1)")).toBe("");
+    expect(sourceLink("")).toBe("");
+    expect(sourceLink(null)).toBe("");
+  });
+});
+
+describe("sourceLinkLabel", () => {
+  it("names social sites and falls back to the recipe", () => {
+    expect(sourceLinkLabel("rednote")).toBe("Open original on RedNote");
+    expect(sourceLinkLabel("instagram")).toBe("Open original on Instagram");
+    expect(sourceLinkLabel("web")).toBe("Open original recipe");
+    expect(sourceLinkLabel("manual")).toBe("Open original recipe");
   });
 });

@@ -10,8 +10,8 @@ export function ImportForm() {
       <div>
         <h2 className="font-semibold">Import from a recipe website</h2>
         <p className="text-xs text-muted">
-          Works with most food blogs and recipe sites, for free. Instagram and RedNote usually block this, so paste
-          their caption into the quick-fill box below instead.
+          Works with most food blogs and recipe sites, for free. Instagram and RedNote usually block this, so use
+          Manual entry below instead.
         </p>
       </div>
       <div className="flex flex-col gap-2 sm:flex-row">

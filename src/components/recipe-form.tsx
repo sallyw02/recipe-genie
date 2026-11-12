@@ -3,9 +3,9 @@
 import { useActionState, useMemo, useState, useTransition } from "react";
 import { organizeRecipe, type OrganizeResult, saveRecipe, type FormState } from "@/lib/actions";
 import { DAILY_AI_IMPORTS, type OrganizedRecipe, recipeTextForAi } from "@/lib/recipe-ai";
-import { CATEGORIES, COMMON_CUISINES, SOURCE_TYPES } from "@/lib/constants";
+import { CATEGORIES, COMMON_CUISINES, guessSourceType, SOURCE_TYPES } from "@/lib/constants";
 import { formatQuantity, parseIngredientBlock } from "@/lib/ingredients";
-import { splitRecipeText } from "@/lib/recipe-text";
+import { extractLink, splitRecipeText } from "@/lib/recipe-text";
 
 export interface RecipeFormValues {
   id?: number;
@@ -36,6 +36,12 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
   const [v, setV] = useState(initial);
   const [paste, setPaste] = useState("");
   const set = (k: keyof RecipeFormValues) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
+
+  // Setting the link also sets the source, so a RedNote link shows as "From RedNote".
+  const setLink = (e: { target: { value: string } }) => {
+    const url = e.target.value;
+    setV((cur) => ({ ...cur, source_url: url, source_type: url.trim() ? guessSourceType(url.trim()) : cur.source_type }));
+  };
 
   const setNumber = (k: "servings" | "prep_minutes" | "cook_minutes") => (e: { target: { value: string } }) => {
     const n = parseInt(e.target.value, 10);
@@ -86,16 +92,21 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
   }
 
   // New recipe: adds the organized pasted text to the form.
+  // A link inside the pasted text goes into the empty Link box rather than to the AI, which drops links.
   function organizeWithAi() {
     const text = paste;
+    const { link, text: caption } = extractLink(text);
+    if (link) {
+      setV((cur) => (cur.source_url ? cur : { ...cur, source_url: link, source_type: guessSourceType(link) }));
+    }
     setFillNotice("");
     startOrganizing(async () => {
-      const res = await askAi(text);
+      const res = await askAi(caption);
       if (res.recipe) {
         fill(text, res.recipe);
         setFillNotice("Filled in by AI. Check it over before you save.");
       } else if (res.fallback) {
-        fill(text, splitRecipeText(text));
+        fill(text, splitRecipeText(caption));
         setFillNotice(`${res.fallback} The text was sorted by headings instead.`);
       } else {
         setFillNotice(res.error ?? "Something went wrong. Try again.");
@@ -138,24 +149,31 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
       {v.id && <input type="hidden" name="id" value={v.id} />}
       <div className="space-y-5">
         {!v.id && (
-          <details className="card p-4" open={!initial.title}>
-            <summary className="cursor-pointer text-sm font-semibold">
-              Quick fill from a caption or copied text
-            </summary>
-            <p className="mt-2 text-xs text-muted">
-              Paste an Instagram or RedNote caption, or text copied from a PDF, in any format. “Organize with AI”
-              sorts it into ingredients and steps, and you can tidy up after. If AI isn&apos;t available, it&apos;s
-              sorted by headings like “Ingredients” and “Method” instead.
-            </p>
-            <textarea value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="input mt-3 font-mono text-xs" placeholder={"Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic\nMethod:\n1. Boil noodles…"} />
-            <button type="button" onClick={organizeWithAi} disabled={!paste.trim() || organizing} className="btn btn-primary mt-2">
+          <div className="card space-y-3 p-4">
+            <div>
+              <h2 className="font-semibold">Manual entry</h2>
+              <p className="text-xs text-muted">
+                For Instagram, RedNote, PDFs or your own recipes. Add the link to the original post, paste its caption
+                in any format, and “Organize with AI” sorts it into ingredients and steps. If AI isn&apos;t available,
+                it&apos;s sorted by headings like “Ingredients” and “Method” instead.
+              </p>
+            </div>
+            <div>
+              <label className="label" htmlFor="source_url">Link to the original post</label>
+              <input id="source_url" name="source_url" type="url" value={v.source_url} onChange={setLink} className="input" placeholder="http://xhslink.com/…" />
+            </div>
+            <div>
+              <label className="label" htmlFor="paste">Caption or copied text</label>
+              <textarea id="paste" value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="input font-mono text-xs" placeholder={"Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic\nMethod:\n1. Boil noodles…"} />
+            </div>
+            <button type="button" onClick={organizeWithAi} disabled={!paste.trim() || organizing} className="btn btn-primary">
               {organizing ? "Organizing…" : "Organize with AI"}
             </button>
-            {fillNotice && <p className="mt-2 text-xs" role="status">{fillNotice}</p>}
-            <p className="mt-2 text-xs text-muted">
+            {fillNotice && <p className="text-xs" role="status">{fillNotice}</p>}
+            <p className="text-xs text-muted">
               AI import sends the pasted text to Anthropic to organize it. Up to {DAILY_AI_IMPORTS} a day.
             </p>
-          </details>
+          </div>
         )}
 
         {v.id && (
@@ -267,10 +285,12 @@ export function RecipeForm({ initial, cuisines }: { initial: RecipeFormValues; c
               ))}
             </select>
           </div>
-          <div>
-            <label className="label" htmlFor="source_url">Link</label>
-            <input id="source_url" name="source_url" type="url" value={v.source_url} onChange={set("source_url")} className="input" placeholder="https://" />
-          </div>
+          {v.id && (
+            <div>
+              <label className="label" htmlFor="source_url">Link</label>
+              <input id="source_url" name="source_url" type="url" value={v.source_url} onChange={setLink} className="input" placeholder="https://" />
+            </div>
+          )}
           <div>
             <label className="label" htmlFor="image_url">Photo URL</label>
             <input id="image_url" name="image_url" type="url" value={v.image_url} onChange={set("image_url")} className="input" placeholder="https://" />
