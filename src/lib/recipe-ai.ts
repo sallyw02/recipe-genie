@@ -26,7 +26,7 @@ Write every field in English, translating any text that is not already English. 
 Fill in each field from the text:
 - title: the dish name in English, short. Leave out emoji and hashtags.
 - description: one or two sentences from the text about the dish, or empty.
-- ingredients: one ingredient per line, with the amount in digits and the amount and unit first, like "200 g pork belly" or "2 tbsp soy sauce". When there is no amount, write just the ingredient, adding "to taste" only if the text says so. Put ingredients for a sauce or marinade on their own lines too.
+- ingredients: one ingredient per line, with the amount and unit first, like "200 g pork belly" or "2 tbsp soy sauce". Write amounts in digits and fractions, never words, so "1/2 small white onion" and not "half a small white onion", and "3 cloves garlic" and not "three cloves garlic". Put size words like small or large after the amount. When the amount is not something you can measure, such as "enough for two servings", write the ingredient first and the rest after a comma, like "spaghetti, enough for 2 servings". When there is no amount, write just the ingredient, adding "to taste" only if the text says so. Put ingredients for a sauce or marinade on their own lines too.
 - steps: one step per line, without step numbers. Combine fragments that belong to one action, and split a line that holds several separate actions. When the recipe has parts, such as a dough and a filling, keep each part's name as its own line starting with "## ".
 - notes: tips or substitutions from the text, one per line, or empty.
 - servings, prepMinutes, cookMinutes: whole numbers only when the text states them, otherwise null.

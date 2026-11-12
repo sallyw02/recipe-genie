@@ -108,6 +108,8 @@ function normalizeText(line: string): string {
     s = s.replace(new RegExp(`(\\d)${ch}`, "g"), `$1 ${rep}`).replaceAll(ch, rep);
   }
   s = s.replace(/⁄/g, "/").replace(/\s+/g, " ").trim();
+  // "half a small onion" → "1/2 small onion", leaving "half and half" (the cream) alone.
+  s = s.replace(/^half(?:\s+an?)?\s+(?!and\b|&)/i, "1/2 ");
   // "a pinch of salt" → "1 pinch of salt"
   s = s.replace(/^(a|an|one)\s+/i, "1 ");
   // Dual measurements: keep the first ("200g/7oz butter" → "200g butter").
