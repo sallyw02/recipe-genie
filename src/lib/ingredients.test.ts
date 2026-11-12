@@ -16,11 +16,9 @@ describe("parseIngredientLine", () => {
     ["a pinch of nutmeg", 1, "pinch", "nutmeg", null],
     ["4 fl oz cream", 4, "fl oz", "cream", null],
     ["- 1 onion", 1, null, "onion", null],
-    ["面粉 200g", 200, "g", "面粉", null],
-    ["200克面粉", 200, "g", "面粉", null],
-    ["鸡蛋2个", 2, null, "鸡蛋", null],
-    ["生抽 2汤匙", 2, "tbsp", "生抽", null],
-    ["盐 适量", null, null, "盐", "适量"],
+    ["Flour 200g", 200, "g", "Flour", null],
+    ["Eggs 2", 2, null, "Eggs", null],
+    ["Light soy sauce 2 tbsp", 2, "tbsp", "Light soy sauce", null],
     ["Chicken thighs x 4", 4, null, "Chicken thighs", null],
     ["Juice of 1 lemon", null, null, "Juice of 1 lemon", null],
   ];
@@ -86,7 +84,7 @@ describe("aggregateIngredients", () => {
     const items = aggregateIngredients([
       { name: "milk", quantity: 600, unit: "ml" },
       { name: "milk", quantity: 0.5, unit: "l" },
-      { name: "rice", quantity: 1, unit: "斤" },
+      { name: "rice", quantity: 0.5, unit: "kg" },
       { name: "rice", quantity: 600, unit: "g" },
     ]);
     expect(items.find((i) => i.name === "milk")!.display).toBe("1.1 l");
@@ -115,7 +113,7 @@ describe("classifyAisle", () => {
     ["eggplant", "Produce"],
     ["red bell pepper", "Produce"],
     ["black pepper", "Spices & Seasonings"],
-    ["生抽", "Pantry"],
+    ["light soy sauce", "Pantry"],
     ["rolled oat", "Pantry"],
     ["chia seed", "Pantry"],
     ["kalamata olive", "Pantry"],

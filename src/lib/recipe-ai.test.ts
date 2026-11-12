@@ -19,20 +19,20 @@ describe("parseOrganizedRecipe", () => {
   it("reads a well-formed reply", () => {
     const r = parseOrganizedRecipe(
       reply({
-        title: "蒜香排骨",
-        ingredients: ["排骨 500克", "生抽 2汤匙", "盐 适量"],
-        steps: ["排骨焯水", "加生抽炖20分钟"],
-        notes: ["可以换成鸡翅"],
+        title: "Garlic pork ribs",
+        ingredients: ["500 g pork ribs", "2 tbsp light soy sauce", "salt to taste"],
+        steps: ["Blanch the ribs", "Braise with soy sauce for 20 minutes"],
+        notes: ["Chicken wings work too"],
         servings: 2,
         cookMinutes: 30,
       }),
     );
     expect(r).toEqual({
-      title: "蒜香排骨",
+      title: "Garlic pork ribs",
       description: "",
-      ingredients: ["排骨 500克", "生抽 2汤匙", "盐 适量"],
-      steps: ["排骨焯水", "加生抽炖20分钟"],
-      notes: ["可以换成鸡翅"],
+      ingredients: ["500 g pork ribs", "2 tbsp light soy sauce", "salt to taste"],
+      steps: ["Blanch the ribs", "Braise with soy sauce for 20 minutes"],
+      notes: ["Chicken wings work too"],
       servings: 2,
       prepMinutes: null,
       cookMinutes: 30,
@@ -40,10 +40,10 @@ describe("parseOrganizedRecipe", () => {
   });
 
   it("gives ingredient lines the shopping list parser can read", () => {
-    const r = parseOrganizedRecipe(reply({ ingredients: ["200 g pork belly", "生抽 2汤匙"], steps: ["Cook"] }));
+    const r = parseOrganizedRecipe(reply({ ingredients: ["200 g pork belly", "2 tbsp light soy sauce"], steps: ["Cook"] }));
     expect(r?.ingredients.map((line) => parseIngredientLine(line))).toMatchObject([
       { quantity: 200, unit: "g", name: "pork belly" },
-      { quantity: 2, unit: "tbsp", name: "生抽" },
+      { quantity: 2, unit: "tbsp", name: "light soy sauce" },
     ]);
   });
 

@@ -12,29 +12,23 @@ const STAPLE_NAMES = [
   "salt", "sea salt", "kosher salt", "fine salt", "table salt", "coarse salt", "flaky salt", "flaky sea salt",
   "sea salt flakes", "iodized salt", "pepper", "black pepper", "ground black pepper", "cracked black pepper",
   "black peppercorns", "white pepper", "ground white pepper",
-  "盐", "黑胡椒", "黑胡椒粒", "黑胡椒碎", "胡椒粉", "白胡椒粉",
   // Sugar and sweeteners
   "sugar", "white sugar", "granulated sugar", "caster sugar", "superfine sugar", "brown sugar", "honey",
-  "糖", "白糖", "冰糖", "红糖", "蜂蜜",
   // Flour, starch and leaveners
   "flour", "all-purpose flour", "plain flour", "cornstarch", "corn starch", "cornflour", "baking soda",
   "bicarbonate of soda", "baking powder",
-  "淀粉", "玉米淀粉",
   // Oils
   "olive oil", "extra virgin olive oil", "extra-virgin olive oil", "vegetable oil", "canola oil", "neutral oil",
   "cooking oil", "sesame oil",
-  "食用油", "油", "香油", "麻油",
   // Sauces, vinegars and cooking wine
   "soy sauce", "light soy sauce", "dark soy sauce", "oyster sauce", "fish sauce", "rice vinegar", "white vinegar",
   "shaoxing wine", "shaoxing rice wine", "cooking wine",
-  "生抽", "老抽", "酱油", "蚝油", "醋", "白醋", "米醋", "料酒", "黄酒", "鸡精",
   // Dried spices
   "vanilla", "vanilla extract", "pure vanilla extract", "garlic powder", "onion powder", "paprika", "cumin",
   "ground cumin", "cinnamon", "ground cinnamon", "chili flakes", "red pepper flakes", "crushed red pepper",
   "dried oregano",
   // Water
   "water", "cold water", "warm water", "hot water", "boiling water",
-  "水", "清水", "温水", "凉水", "开水",
 ];
 
 // Shopping item names are stored normalized ("chili flakes" becomes "chili flake"),
