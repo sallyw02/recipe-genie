@@ -6,6 +6,8 @@ Recipe Genie is a Next.js app, hosted on Vercel with Supabase for Postgres and l
 
 `CODING_STANDARDS.md` holds what code review checks, including the security rules. Read it before writing code or opening a PR.
 
+`docs/glossary.md` names the screens and the things on them. Use those words in issues, PRs and UI text, and add new names there.
+
 When opening a PR, ask me whether the change includes a major decision worth recording as an ADR in `docs/adr/`. Write one only if I say yes.
 
 ## Course
