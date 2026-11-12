@@ -26,10 +26,14 @@ export function AddMealForm({ recipes, recipeId, defaultServings, date, slot = "
 
   const matches = recipes?.filter((r) => r.title.toLowerCase().includes(query.toLowerCase())).slice(0, 8) ?? [];
   const pickedRecipe = recipes?.find((r) => r.id === picked);
+  // Typing a saved recipe's exact name plans that recipe instead of saving a copy.
+  const typed = query.trim().toLowerCase();
+  const sameName = picked ? undefined : recipes?.find((r) => r.title.trim().toLowerCase() === typed);
+  const recipeToPlan = pickedRecipe ?? sameName;
 
   return (
     <form action={action} className="space-y-3">
-      {picked && <input type="hidden" name="recipe_id" value={picked} />}
+      {(picked ?? sameName) && <input type="hidden" name="recipe_id" value={picked ?? sameName?.id} />}
       {recipes && !recipeId && (
         <div>
           <label className="label">Recipe</label>
@@ -43,8 +47,8 @@ export function AddMealForm({ recipes, recipeId, defaultServings, date, slot = "
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                name="custom_title"
-                placeholder="Search recipes, or type e.g. “Leftovers”"
+                name="title"
+                placeholder="Search recipes, or name a new one"
                 className="input"
                 autoFocus
               />
@@ -59,6 +63,22 @@ export function AddMealForm({ recipes, recipeId, defaultServings, date, slot = "
                     </li>
                   ))}
                 </ul>
+              )}
+              {sameName && (
+                <p className="mt-1 text-xs text-muted">You already have this recipe, so it will be planned as is.</p>
+              )}
+              {typed && !sameName && (
+                <div className="mt-3">
+                  <label className="label" htmlFor="quick-ingredients">Ingredients, one per line</label>
+                  <textarea
+                    id="quick-ingredients"
+                    name="ingredients"
+                    rows={4}
+                    placeholder={"2 eggs\n3 tomatoes\n1 tbsp sugar"}
+                    className="input"
+                  />
+                  <p className="mt-1 text-xs text-muted">Saved as a new recipe. Add steps or a link later from Recipes.</p>
+                </div>
               )}
             </>
           )}
@@ -87,8 +107,8 @@ export function AddMealForm({ recipes, recipeId, defaultServings, date, slot = "
             type="number"
             name="servings"
             min={1}
-            key={pickedRecipe?.id}
-            defaultValue={defaultServings ?? pickedRecipe?.servings ?? ""}
+            key={recipeToPlan?.id}
+            defaultValue={defaultServings ?? recipeToPlan?.servings ?? ""}
             className="input"
           />
         </div>
