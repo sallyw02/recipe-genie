@@ -266,7 +266,10 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
       {/* Both panels stay in the page while hidden, so typed values survive switching tabs. */}
       {isNew && (
         <div role="tabpanel" id="panel-import" aria-labelledby="tab-import" hidden={tab !== "import"} className="card space-y-4 p-4 sm:p-6">
-          <p className="text-sm text-muted">Paste a recipe website&apos;s link, or copy the text of a post, PDF or note.</p>
+          <p className="text-sm text-muted">
+            Paste a recipe website&apos;s link, or copy the text of a post, PDF or note. For a post, add its link too so
+            the recipe links back to it.
+          </p>
           <div>
             <label className="label" htmlFor="import_link">Link</label>
             <input id="import_link" type="url" value={importLink} onChange={(e) => setImportLink(e.target.value)} onKeyDown={fillOnEnter} className="input" placeholder="https://www.example.com/banana-bread" />
