@@ -8,7 +8,6 @@ import {
   CATEGORIES,
   cuisineOf,
   CUISINES,
-  guessSourceType,
   PASTE_INSTEAD,
   siteBlocksImport,
   SOURCE_TYPES,
@@ -54,6 +53,8 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveRecipe, {});
   const [v, setV] = useState(initial);
   const [paste, setPaste] = useState("");
+  // Import's link box is separate from Create's Link field, so each tab's Reset leaves the other alone.
+  const [importLink, setImportLink] = useState("");
   const set = (k: keyof RecipeFormValues) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
 
   // Setting the link also sets the source, so a RedNote link is saved as RedNote.
@@ -74,15 +75,18 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   const isNew = !initial.id;
   const [tab, setTab] = useState<Tab>("import");
   const tabButtons = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
-  const blockedLink = siteBlocksImport(v.source_url);
+  const blockedLink = siteBlocksImport(importLink);
 
   const [organizing, startOrganizing] = useTransition();
   const [fillNotice, setFillNotice] = useState("");
 
   // Builds on the latest form values, since an AI reply can arrive after the person kept typing.
-  function fill(text: string, r: FillValues, imageUrl = "") {
+  // The import's link fills an empty Link field and sets the source, so a RedNote link is saved as RedNote.
+  function fill(text: string, r: FillValues, link: string, imageUrl = "") {
     setV((cur) => ({
       ...cur,
+      source_url: cur.source_url || link,
+      source_type: cur.source_url || !link ? cur.source_type : sourceTypeForLink(cur.source_type, "", link),
       title: cur.title || r.title,
       description: cur.description || r.description || "",
       ingredients: [cur.ingredients, ...r.ingredients].filter(Boolean).join("\n"),
@@ -116,18 +120,14 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
     tabButtons.current[next]?.focus();
   }
 
-  // Import's reset empties the link and copied text, and leaves a filled form on Create alone.
+  // Import's reset empties its link and copied text, and leaves the form on Create alone.
   function resetImport() {
     setPaste("");
-    setV((cur) => ({
-      ...cur,
-      source_url: "",
-      source_type: cur.source_type === guessSourceType(cur.source_url.trim()) ? initial.source_type : cur.source_type,
-    }));
+    setImportLink("");
     setFillNotice("");
   }
 
-  // Create's reset empties every field, link included, so the next fill starts fresh instead of adding to it.
+  // Create's reset empties every form field, so the next fill starts fresh instead of adding to it.
   function resetForm() {
     setV(initial);
     setFillNotice("");
@@ -149,22 +149,21 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   function fillRecipe() {
     setFillNotice("");
     if (paste.trim()) fillFromText(paste);
-    else fillFromWebsite(v.source_url.trim());
+    else fillFromWebsite(importLink.trim());
   }
 
-  // A link inside the pasted text goes into the empty Link box rather than to the AI, which drops links.
+  // A link inside the pasted text is kept as the recipe's link when the link box is empty, rather than
+  // sent to the AI, which drops links.
   function fillFromText(text: string) {
-    const { link, text: caption } = extractLink(text);
-    if (link) {
-      setV((cur) => (cur.source_url ? cur : { ...cur, source_url: link, source_type: guessSourceType(link) }));
-    }
+    const { link: linkInText, text: caption } = extractLink(text);
+    const link = importLink.trim() || linkInText || "";
     startOrganizing(async () => {
       const res = await askAi(caption);
       if (res.recipe) {
-        fill(text, res.recipe);
+        fill(text, res.recipe, link);
         setFillNotice("Filled in by AI. Check it over before you save.");
       } else if (res.fallback) {
-        fill(text, splitRecipeText(caption));
+        fill(text, splitRecipeText(caption), link);
         setFillNotice(`${res.fallback} The text was sorted by headings instead, so check it carefully.`);
       } else {
         setFillNotice(res.error ?? "Something went wrong. Try again.");
@@ -184,10 +183,10 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
       const image = page.draft?.imageUrl ?? "";
       const res = await askAi(page.text);
       if (res.recipe) {
-        fill("", res.recipe, image);
+        fill("", res.recipe, url, image);
         setFillNotice("Filled in by AI from the website. Check it over before you save.");
       } else if (page.draft && page.rulesFound) {
-        fill("", draftAsOrganized(page.draft), image);
+        fill("", draftAsOrganized(page.draft), url, image);
         setFillNotice(`${res.fallback ?? res.error} The website's recipe data was used instead, so check it carefully.`);
       } else {
         setFillNotice(`${res.fallback ?? res.error} ${PASTE_INSTEAD}`);
@@ -225,7 +224,7 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
     });
   }
 
-  const canFill = !organizing && Boolean(paste.trim() || (v.source_url.trim() && !blockedLink));
+  const canFill = !organizing && Boolean(paste.trim() || (importLink.trim() && !blockedLink));
 
   // Enter in Import's link box fills the recipe instead of submitting the form. On Create, Enter saves.
   function fillOnEnter(e: { key: string; preventDefault: () => void }) {
@@ -270,7 +269,7 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
           <p className="text-sm text-muted">Paste a recipe website&apos;s link, or copy the text of a post, PDF or note.</p>
           <div>
             <label className="label" htmlFor="import_link">Link</label>
-            <input id="import_link" type="url" value={v.source_url} onChange={setLink} onKeyDown={fillOnEnter} className="input" placeholder="https://www.example.com/banana-bread" />
+            <input id="import_link" type="url" value={importLink} onChange={(e) => setImportLink(e.target.value)} onKeyDown={fillOnEnter} className="input" placeholder="https://www.example.com/banana-bread" />
             {blockedLink && !paste.trim() && (
               <p className="mt-1 text-xs text-accent" role="status">
                 RedNote and Instagram posts can&apos;t be opened. Copy the post&apos;s text into the box below.
