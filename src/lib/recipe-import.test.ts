@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { draftForStorage, durationMinutes, extractRecipeFromHtml } from "./recipe-import";
+import { MAX_AI_CHARS } from "./recipe-ai";
+import {
+  draftAsOrganized,
+  draftForStorage,
+  durationMinutes,
+  extractRecipeFromHtml,
+  mapCategory,
+  pageText,
+  websiteTextForAi,
+} from "./recipe-import";
 
 const page = (json: unknown) =>
   `<html><head><script type="application/ld+json">${JSON.stringify(json)}</script></head></html>`;
@@ -101,5 +110,79 @@ describe("draftForStorage", () => {
     expect(stored.title).toBe("Soup");
     expect(stored.ingredients).toEqual(["1 cup broth"]);
     expect(stored.instructions).toEqual(["Stir"]);
+  });
+});
+
+describe("pageText", () => {
+  it("keeps the recipe's words and drops scripts, styles, menus and tags", () => {
+    const html = `<html><head><title>Pie &amp; mash</title><style>p{color:red}</style></head>
+      <body><header><nav><a>Home</a><a>Recipes</a></nav></header><script>track()</script><h1>Apple pie</h1><p>2 cups   flour</p><ul><li>3 apples</li></ul><aside>Popular posts</aside><footer>© Example</footer></body></html>`;
+    expect(pageText(html)).toBe("Pie & mash\nApple pie\n2 cups flour\n3 apples");
+  });
+});
+
+describe("websiteTextForAi", () => {
+  it("sends the site's recipe data with its details when there is some", () => {
+    const html = page({
+      "@type": "Recipe",
+      name: "Banana bread",
+      recipeIngredient: ["3 bananas", "2 cups flour"],
+      recipeInstructions: ["Mash the bananas", "Bake for 1 hour"],
+      recipeYield: "8",
+      recipeCuisine: "American",
+      recipeCategory: "Bread",
+    });
+    const text = websiteTextForAi(html, extractRecipeFromHtml(html));
+    expect(text).toBe(
+      "Banana bread\n\nIngredients:\n3 bananas\n2 cups flour\n\nSteps:\nMash the bananas\nBake for 1 hour\n\n" +
+        "Serves: 8\nCuisine: American\nType: Bakery & Bread",
+    );
+  });
+
+  it("sends the page text, cut to the AI limit, when there is no recipe data", () => {
+    const html = `<html><body><p>${"word ".repeat(10000)}</p></body></html>`;
+    const text = websiteTextForAi(html, extractRecipeFromHtml(html));
+    expect(text.startsWith("word word")).toBe(true);
+    expect(text.length).toBe(MAX_AI_CHARS);
+  });
+});
+
+describe("draftAsOrganized", () => {
+  it("gives the rules' reading the AI's shape, keeping only a listed cuisine", () => {
+    const html = page({
+      "@type": "Recipe",
+      name: "Pad thai",
+      recipeIngredient: ["200 g rice noodles"],
+      recipeInstructions: ["Soak the noodles"],
+      recipeYield: "2",
+      recipeCuisine: "thai",
+      recipeCategory: "Main course",
+    });
+    expect(draftAsOrganized(extractRecipeFromHtml(html).draft)).toEqual({
+      title: "Pad thai",
+      description: "",
+      ingredients: ["200 g rice noodles"],
+      steps: ["Soak the noodles"],
+      notes: [],
+      servings: 2,
+      prepMinutes: null,
+      cookMinutes: null,
+      category: "main",
+      cuisine: "Thai",
+    });
+  });
+});
+
+describe("mapCategory", () => {
+  it("files rice, noodle, pasta and potato dishes under Carbs", () => {
+    expect(mapCategory(["Kimchi fried rice"])).toBe("carbs");
+    expect(mapCategory(["Main course", "Garlic noodles"])).toBe("carbs");
+    expect(mapCategory(["Crispy roast potatoes"])).toBe("carbs");
+  });
+
+  it("keeps soups, salads and desserts ahead of Carbs, and matches whole words", () => {
+    expect(mapCategory(["Chicken noodle soup"])).toBe("soup-salad");
+    expect(mapCategory(["Rice pudding", "Dessert"])).toBe("dessert");
+    expect(mapCategory(["Price-friendly dinner"])).toBe("main");
   });
 });

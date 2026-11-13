@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { ExternalLinkIcon } from "@/components/icons";
 import { categoryLabel, sourceLink } from "@/lib/constants";
-import { splitTags, type RecipeSummary } from "@/lib/data";
+import type { RecipeSummary } from "@/lib/data";
 
 export function RecipeImage({ src, title, className = "" }: { src: string | null; title: string; className?: string }) {
   if (src) {
@@ -35,25 +36,16 @@ export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
             .filter(Boolean)
             .join(" · ")}
         </p>
-        {(recipe.tags || link) && (
-          <div className="mt-auto flex items-end justify-between gap-2">
-            <div className="flex flex-wrap gap-1">
-              {splitTags(recipe.tags).slice(0, 3).map((t) => (
-                <span key={t} className="rounded-full bg-accent-50 px-2.5 py-0.5 text-[11px] font-medium text-accent">
-                  {t}
-                </span>
-              ))}
-            </div>
-            {link && (
-              <a
-                href={link}
-                target="_blank"
-                rel="noreferrer"
-                className="relative z-10 shrink-0 text-xs font-medium text-muted underline-offset-2 hover:text-accent hover:underline"
-              >
-                Original ↗
-              </a>
-            )}
+        {link && (
+          <div className="mt-auto flex items-end justify-end gap-2">
+            <a
+              href={link}
+              target="_blank"
+              rel="noreferrer"
+              className="relative z-10 inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-muted underline-offset-2 hover:text-accent hover:underline"
+            >
+              Original <ExternalLinkIcon size={12} />
+            </a>
           </div>
         )}
       </div>

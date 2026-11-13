@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Recipe Genie is a Next.js app, hosted on Vercel with Supabase for Postgres and logins, where each person has a private account for saving recipes, planning meals on a weekly calendar, and turning planned meals into one aisle-grouped shopping list. Ingredient parsing and recipe import are rule-based and English only. The one exception is "Organize with AI", which sends pasted caption text to Claude Haiku and gets it back in English (see `docs/adr/0002-ai-recipe-import.md`).
+Recipe Genie is a Next.js app, hosted on Vercel with Supabase for Postgres and logins, where each person has a private account for saving recipes, planning meals on a weekly calendar, and turning planned meals into one aisle-grouped shopping list. Ingredient parsing and recipe import are rule-based and English only. The one exception is "Fill in recipe", which sends copied text or a website's recipe to Claude Haiku and gets it back in English (see `docs/adr/0002-ai-recipe-import.md` and `docs/adr/0004-one-fill-in-recipe-flow.md`). `docs/add-recipe-flow.md` maps that flow to the code.
 
 ## Standards and decisions
 

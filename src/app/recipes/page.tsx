@@ -46,7 +46,6 @@ async function RecipeLibrary({ searchParams }: { searchParams: Promise<Search> }
     q: first(sp.q),
     cuisine: first(sp.cuisine),
     category: first(sp.category),
-    tag: first(sp.tag),
     favorites: first(sp.favorites) === "1",
   };
   const [recipes, facets] = await Promise.all([listRecipes(filters), listFacets()]);
@@ -55,7 +54,7 @@ async function RecipeLibrary({ searchParams }: { searchParams: Promise<Search> }
   return (
     <div className="space-y-4">
       <form className="flex flex-wrap gap-2" action="/recipes">
-        <input name="q" defaultValue={filters.q} placeholder="Search titles, ingredients, tags…" className="input max-w-sm flex-1" />
+        <input name="q" defaultValue={filters.q} placeholder="Search titles and ingredients…" className="input max-w-sm flex-1" />
         <select name="cuisine" defaultValue={filters.cuisine} className="input w-auto">
           <option value="">All cuisines</option>
           {facets.cuisines.map((c) => (
@@ -65,7 +64,6 @@ async function RecipeLibrary({ searchParams }: { searchParams: Promise<Search> }
           ))}
         </select>
         {filters.category && <input type="hidden" name="category" value={filters.category} />}
-        {filters.tag && <input type="hidden" name="tag" value={filters.tag} />}
         <button className="btn">Search</button>
         {anyFilter && (
           <Link href="/recipes" className="btn">
@@ -95,26 +93,11 @@ async function RecipeLibrary({ searchParams }: { searchParams: Promise<Search> }
         </Link>
       </div>
 
-      {facets.tags.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-muted">Tags:</span>
-          {facets.tags.map((t) => (
-            <Link
-              key={t}
-              href={hrefWith(sp, "tag", filters.tag === t ? "" : t)}
-              className={`rounded-full px-2.5 py-1 font-medium transition ${filters.tag === t ? "bg-accent text-accent-ink" : "bg-accent-50 text-accent hover:bg-accent-soft"}`}
-            >
-              #{t}
-            </Link>
-          ))}
-        </div>
-      )}
-
       {recipes.length === 0 ? (
         <div className="rounded-3xl bg-accent-50 p-12 text-center">
           <p className="font-medium">{anyFilter ? "No recipes match those filters." : "No recipes yet."}</p>
           <p className="mt-1 text-sm text-muted">
-            {anyFilter ? "Try clearing a filter." : "Add one by hand, paste a caption, or import from a recipe website."}
+            {anyFilter ? "Try clearing a filter." : "Fill one in from a website link or copied text, or type it in."}
           </p>
           {!anyFilter && (
             <Link href="/recipes/new" className="btn btn-primary mt-4">

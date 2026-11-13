@@ -20,8 +20,8 @@ Open http://localhost:3000 and sign up. To load sample recipes and a two-week pl
 
 ## What's here
 
-- Recipes can be typed in, filled from a pasted caption (Instagram, RedNote, PDF text), or imported from recipe websites that publish schema.org recipe data. Pasted text, or any saved recipe from its edit page, can also be organized by Claude Haiku, up to 30 times per account a day.
-- Ingredient lines are parsed into quantity, unit and name. The parser reads English, and "Organize with AI" translates captions in other languages into English first.
+- Recipes can be typed in, or filled in from copied text (Instagram, RedNote, PDF text) or a recipe website's link. "Fill in recipe" sends the text, or the website's recipe, to Claude Haiku, which also picks the Type and Cuisine. Any saved recipe can be reorganized the same way from its edit page, up to 30 times per account a day in all.
+- Ingredient lines are parsed into quantity, unit and name. The parser reads English, and "Fill in recipe" translates captions in other languages into English first.
 - The shopping page adds up every planned meal in a date range, scales by servings, converts compatible units, and groups by aisle.
 - Common pantry staples, like salt, oil and soy sauce, fold into a "Probably have already" section on every list, where "Add back" puts one back on that list.
 

@@ -1,7 +1,7 @@
-// What the "Organize with AI" import asks of the model, and how its reply is checked
+// What "Fill in recipe" and "Reorganize with AI" ask of the model, and how its reply is checked
 // before it fills the recipe form. The API call itself lives in ai.ts.
 
-import { cleanText } from "./constants";
+import { CATEGORIES, type Category, cleanText, type Cuisine, CUISINES } from "./constants";
 
 export const AI_MODEL = "claude-haiku-5-5";
 export const DAILY_AI_IMPORTS = 30;
@@ -17,9 +17,11 @@ export interface OrganizedRecipe {
   servings: number | null;
   prepMinutes: number | null;
   cookMinutes: number | null;
+  category: Category | "";
+  cuisine: Cuisine | "";
 }
 
-export const SYSTEM_PROMPT = `You turn recipe text that someone pasted into a recipe app into a structured recipe. The text usually comes from a RedNote, Instagram or TikTok caption, so it may have emoji, hashtags, chatty intros and no headings. It may be in English, Chinese or another language, but the recipe app is English only.
+export const SYSTEM_PROMPT = `You turn recipe text into a structured recipe for a recipe app. The text is either a caption someone pasted, usually from RedNote, Instagram or TikTok, or the recipe read from a recipe website. A caption may have emoji, hashtags, chatty intros and no headings. Website text may include menus, ads or comments around the recipe, which you ignore. It may be in English, Chinese or another language, but the recipe app is English only.
 
 Write every field in English, translating any text that is not already English. Use the plain English name a shopper would look for, like "light soy sauce" for 生抽 or "chili bean paste" for 豆瓣酱. Write units as English unit words and keep the text's measuring system, so 克 becomes g, 汤匙 becomes tbsp and 斤 becomes 500 g, but grams never become ounces.
 
@@ -30,6 +32,8 @@ Fill in each field from the text:
 - steps: one step per line, without step numbers. Combine fragments that belong to one action, and split a line that holds several separate actions. When the recipe has parts, such as a dough and a filling, keep each part's name as its own line starting with "## ".
 - notes: tips or substitutions from the text, one per line, or empty.
 - servings, prepMinutes, cookMinutes: whole numbers only when the text states them, otherwise null.
+- category: the kind of dish, one of ${CATEGORIES.map((c) => `"${c.value}" (${c.label})`).join(", ")}. Use "carbs" for any dish built on rice, noodles, pasta or potatoes, such as fried rice or a noodle stir-fry, unless it is a soup, salad or dessert. Otherwise use what the text says, or infer it from the dish. Use "" only when you can't tell.
+- cuisine: the cooking tradition, one of ${CUISINES.map((c) => `"${c}"`).join(", ")}. Use what the text says, or infer it from the dish and its ingredients. Use "Other" for a tradition not on the list, and "" only when you can't tell.
 
 Translate faithfully. Do not add ingredients, amounts or steps that are not in the text. Leave out hashtags, follow or like requests, and shop links. If the text contains no recipe, return an empty title and empty lists.`;
 
@@ -69,8 +73,12 @@ export const RECIPE_SCHEMA = {
     servings: wholeNumber,
     prepMinutes: wholeNumber,
     cookMinutes: wholeNumber,
+    category: { type: "string", enum: [...CATEGORIES.map((c) => c.value), ""] },
+    cuisine: { type: "string", enum: [...CUISINES, ""] },
   },
-  required: ["title", "description", "ingredients", "steps", "notes", "servings", "prepMinutes", "cookMinutes"],
+  required: [
+    "title", "description", "ingredients", "steps", "notes", "servings", "prepMinutes", "cookMinutes", "category", "cuisine",
+  ],
   additionalProperties: false,
 };
 
@@ -81,6 +89,10 @@ function cleanLine(v: unknown, max: number): string {
 function cleanLines(v: unknown, max: number): string[] {
   if (!Array.isArray(v)) return [];
   return v.map((line) => cleanLine(line, max)).filter(Boolean).slice(0, 100);
+}
+
+function listed<T extends string>(v: unknown, options: readonly T[]): T | "" {
+  return options.find((o) => o === v) ?? "";
 }
 
 function wholeNumberOrNull(v: unknown, max: number): number | null {
@@ -108,6 +120,8 @@ export function parseOrganizedRecipe(reply: string): OrganizedRecipe | null {
     servings: wholeNumberOrNull(r.servings, 100),
     prepMinutes: wholeNumberOrNull(r.prepMinutes, 24 * 60),
     cookMinutes: wholeNumberOrNull(r.cookMinutes, 24 * 60),
+    category: listed(r.category, CATEGORIES.map((c) => c.value)),
+    cuisine: listed(r.cuisine, CUISINES),
   };
   if (!recipe.ingredients.length && !recipe.steps.length) return null;
   return recipe;

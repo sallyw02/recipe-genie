@@ -35,6 +35,14 @@ vi.mock("./ai", () => ({
     return ai.empty ? null : ORGANIZED;
   },
 }));
+const site = vi.hoisted(() => ({ html: "", fail: false, opened: [] as string[] }));
+vi.mock("./fetch-page", () => ({
+  fetchRecipePage: async (url: string) => {
+    site.opened.push(url);
+    if (site.fail) throw new Error("The site responded with 403.");
+    return site.html;
+  },
+}));
 vi.mock("./supabase", () => ({ supabaseServer: async () => ({ auth: { updateUser: session.updateUser } }) }));
 vi.mock("./session", () => ({
   requireUserId: async () => {
@@ -101,7 +109,7 @@ beforeAll(async () => {
   data = await import("./data");
 
   session.userId = ALICE;
-  await actions.saveRecipe({}, form({ title: "Alice's soup", ingredients: "2 carrots\n1 onion\nsalt to taste", servings: 2 })).catch(ignoreRedirect);
+  await actions.saveRecipe({}, form({ title: "Alice's soup", cuisine: "French", ingredients: "2 carrots\n1 onion\nsalt to taste", servings: 2 })).catch(ignoreRedirect);
   [{ id: alice.recipe }] = await sql`SELECT id FROM recipes`;
   await actions.addMeal({}, form({ date: DATE, slot: "dinner", recipe_id: alice.recipe }));
   [{ id: alice.meal }] = await sql`SELECT id FROM meal_plan`;
@@ -129,7 +137,7 @@ describe("private data", () => {
     expect(await data.listRecipes()).toEqual([]);
     expect(await data.listRecipes({ q: "soup" })).toEqual([]);
     expect(await data.getRecipe(alice.recipe)).toBeNull();
-    expect((await data.listFacets()).tags).toEqual([]);
+    expect((await data.listFacets()).cuisines).toEqual([]);
     expect(await data.listRecipeOptions()).toEqual([]);
     expect(await data.getPlan(DATE, DATE)).toEqual([]);
     expect(await data.plannedIngredientInputs(DATE, DATE)).toEqual([]);
@@ -302,9 +310,100 @@ describe("changing a password", () => {
   });
 });
 
+describe("saving a recipe", () => {
+  it("saves listed cuisines in the list's spelling and leaves an older recipe's own cuisine alone", async () => {
+    session.userId = ALICE;
+    const save = (cuisine: string) =>
+      actions.saveRecipe({}, form({ id: alice.recipe, title: "Alice's soup", cuisine, ingredients: "2 carrots" })).catch(ignoreRedirect);
+    const cuisineNow = async () => (await data.getRecipe(alice.recipe))?.cuisine;
+    await save("italian");
+    expect(await cuisineNow()).toBe("Italian");
+    await sql`UPDATE recipes SET cuisine = 'Asian' WHERE id = ${alice.recipe}`;
+    await save("Asian");
+    expect(await cuisineNow()).toBe("Asian");
+    await save("");
+    expect(await cuisineNow()).toBe("");
+    await save("French");
+  });
+
+  it("never gives a new recipe a cuisine off the list", async () => {
+    session.userId = ALICE;
+    await actions.saveRecipe({}, form({ title: "Typed in", cuisine: "Sichuan", ingredients: "1 egg" })).catch(ignoreRedirect);
+    const [row] = await sql`SELECT id, cuisine FROM recipes WHERE user_id = ${ALICE} AND title = 'Typed in'`;
+    expect(row.cuisine).toBe("");
+    await sql`DELETE FROM recipes WHERE id = ${row.id}`;
+  });
+
+  it("leaves tags saved before they were taken off the form", async () => {
+    session.userId = ALICE;
+    await sql`UPDATE recipes SET tags = 'weeknight' WHERE id = ${alice.recipe}`;
+    await actions.saveRecipe({}, form({ id: alice.recipe, title: "Alice's soup", cuisine: "French", ingredients: "2 carrots" })).catch(ignoreRedirect);
+    const [{ tags }] = await sql`SELECT tags FROM recipes WHERE id = ${alice.recipe}`;
+    expect(tags).toBe("weeknight");
+  });
+});
+
+describe("reading a recipe link", () => {
+  const read = (url: string) => actions.readRecipeLink(form({ url }));
+  const recipePage = `<script type="application/ld+json">${JSON.stringify({
+    "@type": "Recipe",
+    name: "Banana bread",
+    image: "https://www.example.com/bread.jpg",
+    recipeIngredient: ["3 bananas"],
+    recipeInstructions: ["Bake"],
+  })}</script>`;
+
+  it("asks for the copied text without opening RedNote or Instagram", async () => {
+    session.userId = ALICE;
+    site.opened = [];
+    expect(await read("http://xhslink.com/o/AbC123")).toEqual({ error: expect.stringContaining("copied text box") });
+    expect(await read("https://www.instagram.com/p/abc/")).toEqual({ error: expect.stringContaining("copied text box") });
+    expect(site.opened).toEqual([]);
+  });
+
+  it("turns away something that isn't a link", async () => {
+    session.userId = ALICE;
+    expect(await read("banana bread")).toEqual({ error: expect.stringContaining("full link") });
+  });
+
+  it("asks for the copied text when the site can't be opened", async () => {
+    session.userId = ALICE;
+    site.fail = true;
+    try {
+      expect(await read("https://www.example.com/bread")).toEqual({
+        error: "Couldn't open that page. The site responded with 403. Copy the recipe's text and paste it into the copied text box.",
+      });
+    } finally {
+      site.fail = false;
+    }
+  });
+
+  it("returns the site's recipe for the AI and the rules' reading as a backup, saving nothing", async () => {
+    session.userId = ALICE;
+    site.html = recipePage;
+    const before = await aliceRows();
+    const res = await read("https://www.example.com/bread");
+    expect(res.text).toContain("Banana bread\n\nIngredients:\n3 bananas");
+    expect(res.rulesFound).toBe(true);
+    expect(res.draft).toMatchObject({ title: "Banana bread", imageUrl: "https://www.example.com/bread.jpg" });
+    expect(await aliceRows()).toEqual(before);
+  });
+
+  it("sends page text when there is no recipe data, and asks for the copied text when there is none", async () => {
+    session.userId = ALICE;
+    site.html = "<html><body><p>Mash 3 bananas and bake.</p></body></html>";
+    expect(await read("https://www.example.com/bread")).toMatchObject({ text: "Mash 3 bananas and bake.", rulesFound: false });
+    // A preview description split by headings is not recipe data, so it can't stand in for AI.
+    site.html = `<html><head><meta property="og:description" content="Ingredients: 3 bananas Method: bake"></head><body>Banana bread</body></html>`;
+    expect(await read("https://www.example.com/bread")).toMatchObject({ rulesFound: false });
+    site.html = "<html><body></body></html>";
+    expect(await read("https://www.example.com/bread")).toEqual({ error: expect.stringContaining("No recipe found") });
+  });
+});
+
 describe("signed-out visitors", () => {
   const SIGNED_OUT_ACTIONS = ["logIn", "signUp", "logOut", "requestPasswordReset"];
-  const PUBLIC_READS = ["getToday", "splitTags"];
+  const PUBLIC_READS = ["getToday"];
 
   it("are turned away by every action", async () => {
     session.userId = null;

@@ -12,6 +12,8 @@ const reply = (fields: Record<string, unknown>) =>
     servings: null,
     prepMinutes: null,
     cookMinutes: null,
+    category: "",
+    cuisine: "",
     ...fields,
   });
 
@@ -25,6 +27,8 @@ describe("parseOrganizedRecipe", () => {
         notes: ["Chicken wings work too"],
         servings: 2,
         cookMinutes: 30,
+        category: "main",
+        cuisine: "Chinese",
       }),
     );
     expect(r).toEqual({
@@ -36,6 +40,8 @@ describe("parseOrganizedRecipe", () => {
       servings: 2,
       prepMinutes: null,
       cookMinutes: 30,
+      category: "main",
+      cuisine: "Chinese",
     });
   });
 
@@ -51,6 +57,11 @@ describe("parseOrganizedRecipe", () => {
     const r = parseOrganizedRecipe(reply({ title: "  Garlic\u0000 noodles ", ingredients: ["", "  4 cloves   garlic ", 7], steps: ["Boil"] }));
     expect(r?.title).toBe("Garlic noodles");
     expect(r?.ingredients).toEqual(["4 cloves garlic"]);
+  });
+
+  it("blanks a Type or Cuisine that isn't on the app's lists", () => {
+    const r = parseOrganizedRecipe(reply({ steps: ["Cook"], category: "entree", cuisine: "Sichuan" }));
+    expect(r).toMatchObject({ category: "", cuisine: "" });
   });
 
   it("keeps only sensible whole numbers for servings and times", () => {

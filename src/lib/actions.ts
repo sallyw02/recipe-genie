@@ -5,7 +5,17 @@ import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { aiConfigured, organizeRecipeText } from "./ai";
 import { isEmail, passwordProblem, RESET_COOKIE } from "./auth";
-import { CATEGORIES, cleanText, guessSourceType, isRowId, MEAL_SLOTS, SOURCE_TYPES } from "./constants";
+import {
+  CATEGORIES,
+  cleanText,
+  cuisineOf,
+  guessSourceType,
+  isRowId,
+  MEAL_SLOTS,
+  PASTE_INSTEAD,
+  siteBlocksImport,
+  SOURCE_TYPES,
+} from "./constants";
 import { plannedIngredientInputs } from "./data";
 import { addDays, formatRange, isISODate } from "./dates";
 import { sql, type Transaction } from "./db";
@@ -19,7 +29,7 @@ import {
 } from "./ingredients";
 import { fetchRecipePage } from "./fetch-page";
 import { DAILY_AI_IMPORTS, MAX_AI_CHARS, type OrganizedRecipe } from "./recipe-ai";
-import { draftForStorage, extractRecipeFromHtml, type RecipeDraft } from "./recipe-import";
+import { draftForStorage, extractRecipeFromHtml, type RecipeDraft, websiteTextForAi } from "./recipe-import";
 import { requireUserId } from "./session";
 import { supabaseServer } from "./supabase";
 
@@ -48,10 +58,6 @@ function oneOf<T extends string>(value: string, options: readonly { value: T }[]
 // Limits an item query to a list the user owns.
 function inOwnList(listId: number, userId: string) {
   return sql`list_id = ${listId} AND list_id IN (SELECT id FROM shopping_lists WHERE user_id = ${userId})`;
-}
-
-function normalizeTags(raw: string): string {
-  return [...new Set(raw.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean))].join(", ");
 }
 
 async function writeIngredients(tx: Transaction, recipeId: number, text: string) {
@@ -136,15 +142,18 @@ export async function saveRecipe(_prev: FormState, fd: FormData): Promise<FormSt
   if (!title) return { error: "Give the recipe a title." };
 
   const sourceUrl = str(fd, "source_url", 2000);
+  // Only a listed cuisine or a blank is written. Anything else is an older recipe's own cuisine,
+  // shown in the menu so editing keeps it, and it is left as saved.
+  const typedCuisine = str(fd, "cuisine", 60);
+  const cuisine = cuisineOf(typedCuisine);
   const values = {
     title,
     description: str(fd, "description"),
     source_type: oneOf(str(fd, "source_type"), SOURCE_TYPES, sourceUrl ? guessSourceType(sourceUrl) : "manual"),
     source_url: sourceUrl,
     image_url: str(fd, "image_url", 2000),
-    cuisine: str(fd, "cuisine", 60),
+    ...(cuisine || !typedCuisine ? { cuisine } : {}),
     category: oneOf(str(fd, "category"), CATEGORIES, ""),
-    tags: normalizeTags(str(fd, "tags", 500)),
     servings: int(fd, "servings"),
     prep_minutes: int(fd, "prep_minutes"),
     cook_minutes: int(fd, "cook_minutes"),
@@ -169,46 +178,40 @@ export async function saveRecipe(_prev: FormState, fd: FormData): Promise<FormSt
   redirect(`/recipes/${recipeId}`);
 }
 
-function insertDraft(draft: RecipeDraft, url: string, userId: string): Promise<number> {
-  return sql.begin(async (tx) => {
-    const [{ id }] = await tx<{ id: number }[]>`
-      INSERT INTO recipes (user_id, title, description, source_type, source_url, image_url, cuisine, category, tags,
-        servings, prep_minutes, cook_minutes, instructions)
-      VALUES (${userId}, ${draft.title || "Imported recipe"}, ${draft.description}, ${guessSourceType(url)}, ${url}, ${draft.imageUrl},
-        ${draft.cuisine}, ${draft.category}, ${draft.tags.join(", ")}, ${draft.servings}, ${draft.prepMinutes},
-        ${draft.cookMinutes}, ${draft.instructions.join("\n")})
-      RETURNING id`;
-    await writeIngredients(tx, id, draft.ingredients.join("\n"));
-    return id;
-  });
+export interface LinkResult {
+  // Text for the AI to organize.
+  text?: string;
+  // What the rules read from the page. Its photo is always used, and its recipe when AI can't help.
+  draft?: RecipeDraft;
+  // Whether the page publishes recipe data, so the rules' reading can stand in for AI.
+  rulesFound?: boolean;
+  // Why the page couldn't be used. The form asks for the copied text instead.
+  error?: string;
 }
 
-export async function importRecipeFromUrl(_prev: FormState, fd: FormData): Promise<FormState> {
-  const userId = await requireUserId();
+// Reads a recipe website for "Fill in recipe". Nothing is saved, so the person reviews the
+// filled form first, and there is no refresh().
+export async function readRecipeLink(fd: FormData): Promise<LinkResult> {
+  await requireUserId();
   const url = str(fd, "url", 2000);
   try {
     new URL(url);
   } catch {
     return { error: "Paste a full link, starting with https://" };
   }
+  if (siteBlocksImport(url)) return { error: `That site can't be opened by the app. ${PASTE_INSTEAD}` };
 
   let html: string;
   try {
     html = await fetchRecipePage(url);
   } catch (e) {
-    const source = guessSourceType(url);
-    if (source === "instagram" || source === "rednote") {
-      return { error: "That site blocks automatic imports. Use “Add manually” and paste the caption into the quick-fill box." };
-    }
-    return { error: `Couldn't load that page: ${e instanceof Error ? e.message : "unknown error"}` };
+    return { error: `Couldn't open that page. ${e instanceof Error ? e.message : ""} ${PASTE_INSTEAD}`.replace(/\s+/g, " ") };
   }
 
-  const { draft, method } = extractRecipeFromHtml(html);
-  if (method === "none" && !draft.title) {
-    return { error: "No recipe found on that page. Try “Add manually” and paste the text instead." };
-  }
-  const id = await insertDraft(draftForStorage(draft), url, userId);
-  redirect(method === "structured" ? `/recipes/${id}?imported=1` : `/recipes/${id}/edit?imported=partial`);
+  const result = extractRecipeFromHtml(html);
+  const text = websiteTextForAi(html, result);
+  if (!text) return { error: `No recipe found on that page. ${PASTE_INSTEAD}` };
+  return { text, draft: draftForStorage(result.draft), rulesFound: result.method === "structured" };
 }
 
 export interface OrganizeResult {

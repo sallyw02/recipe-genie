@@ -1,6 +1,6 @@
 # 2. Pasted recipe text can be organized by an AI model
 
-Status: accepted, November 2026
+Status: accepted, November 2026. The split between website import and pasted text is replaced by ADR 0004.
 
 ## Context
 

@@ -1,5 +1,6 @@
 export const CATEGORIES = [
   { value: "main", label: "Main" },
+  { value: "carbs", label: "Carbs" },
   { value: "side", label: "Side" },
   { value: "soup-salad", label: "Soup & Salad" },
   { value: "breakfast", label: "Breakfast" },
@@ -57,6 +58,15 @@ export function guessSourceType(url: string): string {
   return "web";
 }
 
+// Shown whenever a website can't be used, so the person knows to paste the recipe instead.
+export const PASTE_INSTEAD = "Copy the recipe's text and paste it into the copied text box.";
+
+// Sites that block automatic imports, so the form asks for the copied text before trying.
+export function siteBlocksImport(url: string): boolean {
+  const source = guessSourceType(url.trim());
+  return source === "instagram" || source === "rednote";
+}
+
 export const MEAL_SLOTS = [
   { value: "breakfast", label: "Breakfast" },
   { value: "lunch", label: "Lunch" },
@@ -66,10 +76,19 @@ export const MEAL_SLOTS = [
 
 export type MealSlot = (typeof MEAL_SLOTS)[number]["value"];
 
-export const COMMON_CUISINES = [
+// The fixed Cuisine choices. Recipes saved before the list keep the cuisine they have.
+export const CUISINES = [
   "American", "Chinese", "French", "Greek", "Indian", "Italian", "Japanese", "Korean",
-  "Mediterranean", "Mexican", "Middle Eastern", "Spanish", "Thai", "Vietnamese",
-];
+  "Mediterranean", "Mexican", "Middle Eastern", "Spanish", "Thai", "Vietnamese", "Other",
+] as const;
+
+export type Cuisine = (typeof CUISINES)[number];
+
+// The listed cuisine a value names, ignoring case and spaces, or "" when it names none.
+export function cuisineOf(value: string): Cuisine | "" {
+  const key = value.trim().toLowerCase();
+  return CUISINES.find((c) => c.toLowerCase() === key) ?? "";
+}
 
 // IDs come from URLs and forms, and Postgres raises an error on anything outside its INTEGER range.
 export function isRowId(n: number): boolean {

@@ -2,7 +2,8 @@
 // data as JSON-LD for search engines; we read that. Social posts usually don't,
 // so we fall back to the page's description text and split it heuristically.
 
-import { type Category, cleanText, storableInt } from "./constants";
+import { type Category, categoryLabel, cleanText, cuisineOf, storableInt } from "./constants";
+import { MAX_AI_CHARS, type OrganizedRecipe, recipeTextForAi } from "./recipe-ai";
 import { splitRecipeText } from "./recipe-text";
 
 export interface RecipeDraft {
@@ -122,6 +123,7 @@ export function mapCategory(values: string[]): Category | "" {
   if (/dessert|sweet|pudding|ice cream/.test(s)) return "dessert";
   if (/breakfast|brunch/.test(s)) return "breakfast";
   if (/soup|salad|stew/.test(s)) return "soup-salad";
+  if (/\b(rice|noodles?|pasta|spaghetti|risotto|potato(es)?)\b/.test(s)) return "carbs";
   if (/side/.test(s)) return "side";
   if (/drink|beverage|cocktail|smoothie/.test(s)) return "drink";
   if (/snack|appetizer|starter/.test(s)) return "snack";
@@ -235,5 +237,58 @@ export function draftForStorage(draft: RecipeDraft): RecipeDraft {
     ingredients: draft.ingredients.map(cleanText),
     instructions: draft.instructions.map(cleanText),
     tags: draft.tags.map(cleanText),
+  };
+}
+
+// The page's readable text, without scripts, styles, menus or tags, for when it has no recipe data.
+// Menus, footers and sidebars are dropped so the AI's character limit is spent on the recipe.
+export function pageText(html: string): string {
+  return decodeEntities(
+    html
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<(script|style|noscript|svg|template|nav|footer|aside)\b[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<\/?(p|div|br|li|h[1-6]|tr|section|article|header)\b[^>]*>/gi, "\n")
+      .replace(/<[^>]+>/g, " "),
+  )
+    .replace(/[ \t\u00a0]+/g, " ")
+    .replace(/ *\n[\s]*/g, "\n")
+    .trim();
+}
+
+// What "Fill in recipe" sends to the AI for a website: the recipe the site publishes when it
+// has one, which is short and exact, or else the page's text.
+export function websiteTextForAi(html: string, result: ExtractResult): string {
+  if (result.method !== "structured") return pageText(html).slice(0, MAX_AI_CHARS);
+  const d = result.draft;
+  const details = [
+    d.servings ? `Serves: ${d.servings}` : "",
+    d.prepMinutes ? `Prep time: ${d.prepMinutes} minutes` : "",
+    d.cookMinutes ? `Cook time: ${d.cookMinutes} minutes` : "",
+    d.cuisine ? `Cuisine: ${d.cuisine}` : "",
+    d.category ? `Type: ${categoryLabel(d.category)}` : "",
+  ].filter(Boolean);
+  const recipe = recipeTextForAi({
+    title: d.title,
+    description: d.description,
+    ingredients: d.ingredients.join("\n"),
+    instructions: d.instructions.join("\n"),
+    notes: "",
+  });
+  return [recipe, details.join("\n")].filter(Boolean).join("\n\n").slice(0, MAX_AI_CHARS);
+}
+
+// The rules' reading of a website in the shape the AI returns, for filling the form when AI can't help.
+export function draftAsOrganized(d: RecipeDraft): OrganizedRecipe {
+  return {
+    title: d.title,
+    description: d.description,
+    ingredients: d.ingredients,
+    steps: d.instructions,
+    notes: [],
+    servings: d.servings,
+    prepMinutes: d.prepMinutes,
+    cookMinutes: d.cookMinutes,
+    category: d.category,
+    cuisine: cuisineOf(d.cuisine),
   };
 }
