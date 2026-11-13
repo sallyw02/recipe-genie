@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState, useTransition } from "react";
+import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 import { type LinkResult, organizeRecipe, type OrganizeResult, readRecipeLink, saveRecipe, type FormState } from "@/lib/actions";
 import { DAILY_AI_IMPORTS, type OrganizedRecipe, recipeTextForAi } from "@/lib/recipe-ai";
 import { draftAsOrganized } from "@/lib/recipe-import";
@@ -73,6 +73,7 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   // A new recipe has two tabs: Import fills the form from a link or copied text, Create is the form itself.
   const isNew = !initial.id;
   const [tab, setTab] = useState<Tab>("import");
+  const tabButtons = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   const blockedLink = siteBlocksImport(v.source_url);
 
   const [organizing, startOrganizing] = useTransition();
@@ -96,12 +97,23 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
     }));
     setPaste((p) => (p === text ? "" : p));
     setTab("create");
+    // The Fill in recipe button is about to be hidden, so focus moves to the Create tab instead of the page.
+    tabButtons.current.create?.focus();
   }
 
   // Switching tabs by hand drops the last notice, which belonged to the tab being left.
   function chooseTab(next: Tab) {
     if (next !== tab) setFillNotice("");
     setTab(next);
+  }
+
+  // Left and Right arrows move between the two tabs, as screen readers expect of a tab bar.
+  function tabOnArrow(e: { key: string; preventDefault: () => void }) {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const next: Tab = tab === "import" ? "create" : "import";
+    chooseTab(next);
+    tabButtons.current[next]?.focus();
   }
 
   // Import's reset empties the link and copied text, and leaves a filled form on Create alone.
@@ -236,9 +248,14 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
               type="button"
               role="tab"
               id={`tab-${t.value}`}
+              ref={(el) => {
+                tabButtons.current[t.value] = el;
+              }}
               aria-selected={tab === t.value}
               aria-controls={`panel-${t.value}`}
+              tabIndex={tab === t.value ? 0 : -1}
               onClick={() => chooseTab(t.value)}
+              onKeyDown={tabOnArrow}
               className={`rounded-full px-4 py-2 text-sm font-semibold transition ${tab === t.value ? "bg-accent text-accent-ink" : "text-muted hover:text-ink"}`}
             >
               {t.label}
