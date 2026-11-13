@@ -25,12 +25,13 @@ When a new screen or feature needs a name, add it here in the same PR.
 | Recipe header | The top of recipe details: photo, title, "Open original" button, summary line, description, and the Favorite, Edit and Delete buttons. | |
 | Servings scaler | The Serves control above the ingredients on recipe details. Its minus and plus buttons rescale the amounts shown, without changing the saved recipe. | `IngredientList` |
 | Side panel | The two boxes beside the ingredients on recipe details. "Plan it" puts the recipe on the meal planner, and "Add to a shopping list" copies its ingredients into a saved list. | `AddMealForm`, `addRecipeToList` |
-| Add a recipe page | The page behind the "+ Add recipe" button. It has a link box and a copied text box, the Fill in recipe button, and "Start with a blank form". The recipe form appears once it is filled in or a blank form is chosen. | `/recipes/new` |
+| Add a recipe page | The page behind the "+ Add recipe" button. It has two tabs, Import and Create, switched with the bar at the top. | `/recipes/new` |
+| Import tab | The tab the add a recipe page opens on. It has a link box, a large copied text box, the Fill in recipe button and a Reset button that empties both boxes. A successful fill switches to the Create tab. | `tab`, `resetImport` |
+| Create tab | The tab with the recipe form, empty until you type or Fill in recipe fills it. Its Reset button empties every field, link included. | `tab`, `resetForm` |
 | Copied text | The text pasted into the copied text box, in any format, such as a RedNote caption, a PDF or your own notes. | `paste` |
 | Fill in recipe | The button that turns copied text, or a recipe website's link, into a filled recipe form to check before saving. Copied text wins when both boxes are filled, and the link is then only saved. A website's published recipe data, or else its page text, is sent to Claude Haiku. RedNote and Instagram links can't be opened, so the page asks for the copied text. If AI is unavailable, copied text is sorted by headings like "Ingredients" and "Method", and a website's recipe data is used as it is. There is a daily limit. | `readRecipeLink`, `organizeRecipe`, `recipe-ai.ts`, `recipe-import.ts` |
-| Start with a blank form | The button for writing a recipe yourself. It shows the empty recipe form and uses no AI. | `showForm` |
 | Reorganize with AI | The same idea on the edit page. It rewrites the existing ingredients, steps and notes one per line, and nothing is saved until "Save changes". | `reorganizeWithAi` |
-| Recipe form | The fields from Title to Photo URL, used on both the add a recipe page and the edit page. | `RecipeForm` |
+| Recipe form | The fields from Title to Photo URL, used on the Create tab and the edit page. | `RecipeForm` |
 | Edit page | The page behind the Edit button on recipe details. | `/recipes/[id]/edit` |
 | Original link | The web address a recipe came from. It shows as "Original" on the recipe card and "Open original" on recipe details. | `source_url`, `sourceLink` |
 | Source | Where a recipe came from, such as My own, Website, Instagram or RedNote. Recipe details shows "From" plus the source only when there is no original link. | `source_type` |

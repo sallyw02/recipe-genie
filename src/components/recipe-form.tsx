@@ -44,6 +44,12 @@ type FillValues = Partial<OrganizedRecipe> & Pick<OrganizedRecipe, "title" | "in
 
 const COULD_NOT_OPEN = `Couldn't open that page. Try again. ${PASTE_INSTEAD}`;
 
+type Tab = "import" | "create";
+const TABS: { value: Tab; label: string }[] = [
+  { value: "import", label: "Import" },
+  { value: "create", label: "Create" },
+];
+
 export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveRecipe, {});
   const [v, setV] = useState(initial);
@@ -64,8 +70,9 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   const parsed = useMemo(() => parseIngredientBlock(v.ingredients), [v.ingredients]);
   // A cuisine saved before the list was fixed stays selectable, and saving leaves it as it is.
   const cuisineOptions: string[] = v.cuisine && !cuisineOf(v.cuisine) ? [...CUISINES, v.cuisine] : [...CUISINES];
-  // A new recipe shows the full form once it has been filled in, or the person chose a blank one.
-  const [showForm, setShowForm] = useState(Boolean(initial.id));
+  // A new recipe has two tabs: Import fills the form from a link or copied text, Create is the form itself.
+  const isNew = !initial.id;
+  const [tab, setTab] = useState<Tab>("import");
   const blockedLink = siteBlocksImport(v.source_url);
 
   const [organizing, startOrganizing] = useTransition();
@@ -88,15 +95,30 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
       image_url: cur.image_url || imageUrl,
     }));
     setPaste((p) => (p === text ? "" : p));
-    setShowForm(true);
+    setTab("create");
   }
 
-  // Empties the new-recipe form so the next fill starts fresh instead of adding to it.
-  function clearForm() {
-    setV(initial);
+  // Switching tabs by hand drops the last notice, which belonged to the tab being left.
+  function chooseTab(next: Tab) {
+    if (next !== tab) setFillNotice("");
+    setTab(next);
+  }
+
+  // Import's reset empties the link and copied text, and leaves a filled form on Create alone.
+  function resetImport() {
     setPaste("");
+    setV((cur) => ({
+      ...cur,
+      source_url: "",
+      source_type: cur.source_type === guessSourceType(cur.source_url.trim()) ? initial.source_type : cur.source_type,
+    }));
     setFillNotice("");
-    setShowForm(false);
+  }
+
+  // Create's reset empties every field, link included, so the next fill starts fresh instead of adding to it.
+  function resetForm() {
+    setV(initial);
+    setFillNotice("");
   }
 
   // Calls the AI action, treating a failed request like any other reason AI couldn't help.
@@ -193,10 +215,9 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
 
   const canFill = !organizing && Boolean(paste.trim() || (v.source_url.trim() && !blockedLink));
 
-  // Enter in the link box fills the recipe while the form is still hidden, instead of submitting it.
-  // Once the form shows, Enter saves as it does in any other field.
+  // Enter in Import's link box fills the recipe instead of submitting the form. On Create, Enter saves.
   function fillOnEnter(e: { key: string; preventDefault: () => void }) {
-    if (e.key !== "Enter" || v.id || showForm) return;
+    if (e.key !== "Enter") return;
     e.preventDefault();
     if (canFill) fillRecipe();
   }
@@ -204,187 +225,198 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   const canReorganize = Boolean(v.ingredients.trim() || v.instructions.trim() || v.description.trim());
 
   return (
-    <form action={action} className="grid gap-6 lg:grid-cols-[1fr_320px]">
+    <form action={action} className="space-y-6">
       {v.id && <input type="hidden" name="id" value={v.id} />}
-      <div className="space-y-5">
-        {!v.id && (
-          <div className="card space-y-3 p-4">
-            <div>
-              <h2 className="font-semibold">Fill in from a website or a post</h2>
-              <p className="text-xs text-muted">
-                Paste a recipe website&apos;s link, or copy the text of a post, PDF or note into the copied text box. “Fill
-                in recipe” sorts it into ingredients and steps for you to check.
-              </p>
-            </div>
-            <div>
-              <label className="label" htmlFor="source_url">Link to the recipe or post</label>
-              <input id="source_url" name="source_url" type="url" value={v.source_url} onChange={setLink} onKeyDown={fillOnEnter} className="input" placeholder="https://www.example.com/best-banana-bread" />
-              {blockedLink && !paste.trim() && !showForm && (
-                <p className="mt-1 text-xs text-accent" role="status">
-                  RedNote and Instagram posts can&apos;t be opened by the app. Copy the post&apos;s text into the copied
-                  text box below, and the link is still saved as the original.
-                </p>
-              )}
-            </div>
-            <div>
-              <label className="label" htmlFor="paste">Copied text, not needed for recipe websites</label>
-              <textarea id="paste" value={paste} onChange={(e) => setPaste(e.target.value)} rows={5} className="input font-mono text-xs" placeholder={"Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic\nMethod:\n1. Boil noodles…"} />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={fillRecipe}
-                disabled={!canFill}
-                className="btn btn-primary"
-              >
-                {organizing ? "Filling in…" : "Fill in recipe"}
-              </button>
-              {!showForm && (
-                <button type="button" onClick={() => setShowForm(true)} disabled={organizing} className="btn">
-                  Start with a blank form
-                </button>
-              )}
-            </div>
-            {fillNotice && <p className="text-xs" role="status">{fillNotice}</p>}
-            <p className="text-xs text-muted">
-              Fill in recipe sends the copied text, or the website&apos;s recipe, to Anthropic&apos;s AI to organize it. Up
-              to {DAILY_AI_IMPORTS} a day.
-            </p>
-          </div>
-        )}
 
-        {v.id && (
-          <div className="card space-y-2 p-4">
-            <button type="button" onClick={reorganizeWithAi} disabled={!canReorganize || organizing || pending} className="btn btn-primary">
-              {organizing ? "Reorganizing…" : "Reorganize with AI"}
+      {isNew && (
+        <div role="tablist" aria-label="Add a recipe" className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1">
+          {TABS.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              id={`tab-${t.value}`}
+              aria-selected={tab === t.value}
+              aria-controls={`panel-${t.value}`}
+              onClick={() => chooseTab(t.value)}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${tab === t.value ? "bg-accent text-accent-ink" : "text-muted hover:text-ink"}`}
+            >
+              {t.label}
             </button>
-            <p className="text-xs text-muted">
-              Rewrites the ingredients, steps and notes below as one item or step per line. Nothing is saved until
-              you click Save changes. This sends the recipe&apos;s text to Anthropic. Up to {DAILY_AI_IMPORTS} a day.
-            </p>
-            {fillNotice && <p className="text-xs" role="status">{fillNotice}</p>}
-          </div>
-        )}
-
-        {/* Hidden rather than removed, so typed values survive until the form is shown. */}
-        <div className="space-y-5" hidden={!showForm}>
-          <div>
-            <label className="label" htmlFor="title">Title</label>
-            <input id="title" name="title" value={v.title} onChange={set("title")} className="input text-base" required />
-          </div>
-          <div>
-            <label className="label" htmlFor="description">Description</label>
-            <textarea id="description" name="description" value={v.description} onChange={set("description")} rows={2} className="input" />
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <label className="label" htmlFor="ingredients">Ingredients, one per line</label>
-              <textarea
-                id="ingredients"
-                name="ingredients"
-                value={v.ingredients}
-                readOnly={organizing} onChange={set("ingredients")}
-                rows={12}
-                className="input font-mono text-xs leading-relaxed"
-                placeholder={"2 cups flour\n1 tsp salt\n3 large eggs"}
-              />
-            </div>
-            <div>
-              <span className="label">How it reads them</span>
-              <ul className="card max-h-[17rem] divide-y divide-line overflow-auto text-xs">
-                {parsed.length === 0 && <li className="p-3 text-muted">Type ingredients to see the quantities and units picked out for your shopping list.</li>}
-                {parsed.map((p, i) => (
-                  <li key={i} className="flex gap-2 px-3 py-1.5">
-                    <span className="w-20 shrink-0 font-medium text-accent">{formatQuantity(p.quantity, p.unit) || "—"}</span>
-                    <span>
-                      {p.name}
-                      {p.note && <span className="text-muted">, {p.note}</span>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          <div>
-            <label className="label" htmlFor="instructions">Steps, one per line</label>
-            <textarea id="instructions" name="instructions" value={v.instructions} readOnly={organizing} onChange={set("instructions")} rows={8} className="input" placeholder="Start a line with ## to add a section heading." />
-          </div>
-          <div>
-            <label className="label" htmlFor="notes">Notes</label>
-            <textarea id="notes" name="notes" value={v.notes} readOnly={organizing} onChange={set("notes")} rows={3} className="input" />
-          </div>
+          ))}
         </div>
-      </div>
+      )}
 
-      <aside className="space-y-4" hidden={!showForm}>
-        <div className="card space-y-4 p-4">
+      {/* Both panels stay in the page while hidden, so typed values survive switching tabs. */}
+      {isNew && (
+        <div role="tabpanel" id="panel-import" aria-labelledby="tab-import" hidden={tab !== "import"} className="card space-y-4 p-4 sm:p-6">
+          <p className="text-sm text-muted">Paste a recipe website&apos;s link, or copy the text of a post, PDF or note.</p>
           <div>
-            <label className="label" htmlFor="category">Type</label>
-            <select id="category" name="category" value={v.category} onChange={set("category")} className="input">
-              <option value="">Choose…</option>
-              {CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>{c.label}</option>
-              ))}
-            </select>
+            <label className="label" htmlFor="import_link">Link</label>
+            <input id="import_link" type="url" value={v.source_url} onChange={setLink} onKeyDown={fillOnEnter} className="input" placeholder="https://www.example.com/banana-bread" />
+            {blockedLink && !paste.trim() && (
+              <p className="mt-1 text-xs text-accent" role="status">
+                RedNote and Instagram posts can&apos;t be opened. Copy the post&apos;s text into the box below.
+              </p>
+            )}
           </div>
           <div>
-            <label className="label" htmlFor="cuisine">Cuisine</label>
-            <select id="cuisine" name="cuisine" value={v.cuisine} onChange={set("cuisine")} className="input">
-              <option value="">Choose…</option>
-              {cuisineOptions.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
+            <label className="label" htmlFor="paste">Copied text</label>
+            <textarea id="paste" value={paste} onChange={(e) => setPaste(e.target.value)} rows={14} className="input font-mono text-sm leading-relaxed" placeholder={"Garlic noodles\nIngredients:\n200g noodles\n4 cloves garlic\nMethod:\n1. Boil noodles…"} />
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div>
-              <label className="label" htmlFor="servings">Serves</label>
-              <input id="servings" name="servings" type="number" min={1} value={v.servings ?? ""} onChange={setNumber("servings")} className="input" />
-            </div>
-            <div>
-              <label className="label" htmlFor="prep_minutes">Prep min</label>
-              <input id="prep_minutes" name="prep_minutes" type="number" min={0} value={v.prep_minutes ?? ""} onChange={setNumber("prep_minutes")} className="input" />
-            </div>
-            <div>
-              <label className="label" htmlFor="cook_minutes">Cook min</label>
-              <input id="cook_minutes" name="cook_minutes" type="number" min={0} value={v.cook_minutes ?? ""} onChange={setNumber("cook_minutes")} className="input" />
-            </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={fillRecipe} disabled={!canFill} className="btn btn-primary">
+              {organizing ? "Filling in…" : "Fill in recipe"}
+            </button>
+            <button type="button" onClick={resetImport} disabled={organizing} className="btn">
+              Reset
+            </button>
           </div>
+          {fillNotice && <p className="text-sm" role="status">{fillNotice}</p>}
+          <p className="text-xs text-muted">Uses Anthropic&apos;s AI. Up to {DAILY_AI_IMPORTS} a day.</p>
         </div>
+      )}
 
-        <div className="card space-y-4 p-4">
-          <div>
-            <label className="label" htmlFor="source_type">Source</label>
-            <select id="source_type" name="source_type" value={v.source_type} onChange={set("source_type")} className="input">
-              {SOURCE_TYPES.map((s) => (
-                <option key={s.value} value={s.value}>{s.label}</option>
-              ))}
-            </select>
-          </div>
+      <div
+        role={isNew ? "tabpanel" : undefined}
+        id={isNew ? "panel-create" : undefined}
+        aria-labelledby={isNew ? "tab-create" : undefined}
+        hidden={isNew && tab !== "create"}
+        className="grid gap-6 lg:grid-cols-[1fr_320px]"
+      >
+        <div className="space-y-5">
+          {isNew && fillNotice && <p className="rounded-lg bg-accent-soft p-3 text-sm" role="status">{fillNotice}</p>}
+
           {v.id && (
+            <div className="card space-y-2 p-4">
+              <button type="button" onClick={reorganizeWithAi} disabled={!canReorganize || organizing || pending} className="btn btn-primary">
+                {organizing ? "Reorganizing…" : "Reorganize with AI"}
+              </button>
+              <p className="text-xs text-muted">
+                Rewrites the ingredients, steps and notes below as one item or step per line. Nothing is saved until
+                you click Save changes. This sends the recipe&apos;s text to Anthropic. Up to {DAILY_AI_IMPORTS} a day.
+              </p>
+              {fillNotice && <p className="text-xs" role="status">{fillNotice}</p>}
+            </div>
+          )}
+
+          <div className="space-y-5">
+            <div>
+              <label className="label" htmlFor="title">Title</label>
+              <input id="title" name="title" value={v.title} onChange={set("title")} className="input text-base" required />
+            </div>
+            <div>
+              <label className="label" htmlFor="description">Description</label>
+              <textarea id="description" name="description" value={v.description} onChange={set("description")} rows={2} className="input" />
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="ingredients">Ingredients, one per line</label>
+                <textarea
+                  id="ingredients"
+                  name="ingredients"
+                  value={v.ingredients}
+                  readOnly={organizing} onChange={set("ingredients")}
+                  rows={12}
+                  className="input font-mono text-xs leading-relaxed"
+                  placeholder={"2 cups flour\n1 tsp salt\n3 large eggs"}
+                />
+              </div>
+              <div>
+                <span className="label">How it reads them</span>
+                <ul className="card max-h-[17rem] divide-y divide-line overflow-auto text-xs">
+                  {parsed.length === 0 && <li className="p-3 text-muted">Type ingredients to see the quantities and units picked out for your shopping list.</li>}
+                  {parsed.map((p, i) => (
+                    <li key={i} className="flex gap-2 px-3 py-1.5">
+                      <span className="w-20 shrink-0 font-medium text-accent">{formatQuantity(p.quantity, p.unit) || "—"}</span>
+                      <span>
+                        {p.name}
+                        {p.note && <span className="text-muted">, {p.note}</span>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="instructions">Steps, one per line</label>
+              <textarea id="instructions" name="instructions" value={v.instructions} readOnly={organizing} onChange={set("instructions")} rows={8} className="input" placeholder="Start a line with ## to add a section heading." />
+            </div>
+            <div>
+              <label className="label" htmlFor="notes">Notes</label>
+              <textarea id="notes" name="notes" value={v.notes} readOnly={organizing} onChange={set("notes")} rows={3} className="input" />
+            </div>
+          </div>
+        </div>
+
+        <aside className="space-y-4">
+          <div className="card space-y-4 p-4">
+            <div>
+              <label className="label" htmlFor="category">Type</label>
+              <select id="category" name="category" value={v.category} onChange={set("category")} className="input">
+                <option value="">Choose…</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="cuisine">Cuisine</label>
+              <select id="cuisine" name="cuisine" value={v.cuisine} onChange={set("cuisine")} className="input">
+                <option value="">Choose…</option>
+                {cuisineOptions.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="label" htmlFor="servings">Serves</label>
+                <input id="servings" name="servings" type="number" min={1} value={v.servings ?? ""} onChange={setNumber("servings")} className="input" />
+              </div>
+              <div>
+                <label className="label" htmlFor="prep_minutes">Prep min</label>
+                <input id="prep_minutes" name="prep_minutes" type="number" min={0} value={v.prep_minutes ?? ""} onChange={setNumber("prep_minutes")} className="input" />
+              </div>
+              <div>
+                <label className="label" htmlFor="cook_minutes">Cook min</label>
+                <input id="cook_minutes" name="cook_minutes" type="number" min={0} value={v.cook_minutes ?? ""} onChange={setNumber("cook_minutes")} className="input" />
+              </div>
+            </div>
+          </div>
+
+          <div className="card space-y-4 p-4">
+            <div>
+              <label className="label" htmlFor="source_type">Source</label>
+              <select id="source_type" name="source_type" value={v.source_type} onChange={set("source_type")} className="input">
+                {SOURCE_TYPES.map((s) => (
+                  <option key={s.value} value={s.value}>{s.label}</option>
+                ))}
+              </select>
+            </div>
             <div>
               <label className="label" htmlFor="source_url">Link</label>
               <input id="source_url" name="source_url" type="url" value={v.source_url} onChange={setLink} className="input" placeholder="https://" />
             </div>
-          )}
-          <div>
-            <label className="label" htmlFor="image_url">Photo URL</label>
-            <input id="image_url" name="image_url" type="url" value={v.image_url} onChange={set("image_url")} className="input" placeholder="https://" />
+            <div>
+              <label className="label" htmlFor="image_url">Photo URL</label>
+              <input id="image_url" name="image_url" type="url" value={v.image_url} onChange={set("image_url")} className="input" placeholder="https://" />
+            </div>
           </div>
-        </div>
 
-        {state.error && <p className="rounded-lg bg-accent-soft p-3 text-sm text-accent">{state.error}</p>}
-        <button className="btn btn-primary w-full py-2.5" disabled={pending}>
-          {pending ? "Saving…" : v.id ? "Save changes" : "Save recipe"}
-        </button>
-        {!v.id && (
-          <button type="button" onClick={clearForm} disabled={pending || organizing} className="btn w-full">
-            Clear form
+          {state.error && <p className="rounded-lg bg-accent-soft p-3 text-sm text-accent">{state.error}</p>}
+          <button className="btn btn-primary w-full py-2.5" disabled={pending}>
+            {pending ? "Saving…" : v.id ? "Save changes" : "Save recipe"}
           </button>
-        )}
-      </aside>
+          {isNew && (
+            <button type="button" onClick={resetForm} disabled={pending || organizing} className="btn w-full">
+              Reset
+            </button>
+          )}
+        </aside>
+      </div>
     </form>
   );
 }
