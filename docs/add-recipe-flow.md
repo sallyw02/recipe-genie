@@ -1,14 +1,14 @@
 # How a recipe gets added
 
-This is the flow behind the add a recipe page, from the two boxes to a saved recipe. ADR 0004 explains why it works this way. GitHub draws the diagram below as a flowchart.
+This is the flow behind the add a recipe page, from the Import tab's two boxes to a saved recipe. ADR 0004 explains why it works this way. GitHub draws the diagram below as a flowchart.
 
 ```mermaid
 flowchart TD
-    page["Add a recipe page<br/>link box, copied text box"] --> choice{"What was filled in?"}
+    page["Import tab<br/>link box, copied text box"] --> choice{"What was filled in?"}
 
     choice -->|"Copied text"| text["Copied text<br/>link only saved as Original"]
     choice -->|"Link only"| blocked{"RedNote or Instagram?"}
-    choice -->|"Start with a blank form"| form
+    choice -->|"Create tab"| form
 
     blocked -->|"Yes"| ask["Ask for the copied text"]
     blocked -->|"No"| open["Open the website"]
@@ -22,7 +22,7 @@ flowchart TD
     ai -->|"AI fails, site had recipe data"| rules["Backup: rules reader's recipe"]
     ai -->|"AI fails, no recipe data"| ask
 
-    ai --> form["Recipe form<br/>you check it, then Save"]
+    ai --> form["Create tab, recipe form<br/>you check it, then Save"]
     headings --> form
     rules --> form
 
@@ -33,8 +33,8 @@ Where each step lives in the code:
 
 | Step | Code |
 | --- | --- |
-| The page and its two boxes | `src/app/recipes/new/page.tsx`, `RecipeForm` in `src/components/recipe-form.tsx` |
-| Choosing between text, link and blank form | `fillRecipe`, `fillFromText`, `fillFromWebsite` and `showForm` in `recipe-form.tsx` |
+| The page, its two tabs and the Import boxes | `src/app/recipes/new/page.tsx`, `RecipeForm` in `src/components/recipe-form.tsx` |
+| Choosing between text and link, then switching to Create | `fillRecipe`, `fillFromText`, `fillFromWebsite` and `fill` in `recipe-form.tsx` |
 | RedNote or Instagram check | `siteBlocksImport` in `src/lib/constants.ts` |
 | Opening the website | `readRecipeLink` in `src/lib/actions.ts`, `fetchRecipePage` in `src/lib/fetch-page.ts` |
 | Rules reading the page | `extractRecipeFromHtml` and `websiteTextForAi` in `src/lib/recipe-import.ts` |
