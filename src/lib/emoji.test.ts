@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoEmoji, cleanEmojiPicks, emojiList, MAX_EMOJI, PICKER_EMOJI } from "./emoji";
+import { autoEmoji, cleanEmojiPicks, emojiList, emojiToSave, MAX_EMOJI, PICKER_EMOJI } from "./emoji";
 
 const auto = (title: string, category = "") => autoEmoji(title, category).join("");
 
@@ -70,6 +70,14 @@ describe("cleanEmojiPicks", () => {
   it("drops anything that isn't on the grid", () => {
     expect(cleanEmojiPicks("🚗 hello 🍄 <b>")).toEqual(["🍄"]);
     expect(cleanEmojiPicks("")).toEqual([]);
+  });
+});
+
+describe("emojiToSave", () => {
+  it("uses the picks, or the title's emoji when none are left after cleaning", () => {
+    expect(emojiToSave("🥕", "Garlic beef")).toEqual(["🥕"]);
+    expect(emojiToSave("🚗", "Garlic beef")).toEqual(["🧄", "🥩"]);
+    expect(emojiToSave("", "Mapo tofu", "dessert")).toEqual(["🍰"]);
   });
 });
 

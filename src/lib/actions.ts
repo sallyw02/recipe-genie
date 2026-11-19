@@ -27,7 +27,7 @@ import {
   parseIngredientBlock,
   parseIngredientLine,
 } from "./ingredients";
-import { autoEmoji, cleanEmojiPicks } from "./emoji";
+import { autoEmoji, emojiToSave } from "./emoji";
 import { fetchRecipePage } from "./fetch-page";
 import { DAILY_AI_IMPORTS, MAX_AI_CHARS, type OrganizedRecipe } from "./recipe-ai";
 import { draftForStorage, extractRecipeFromHtml, type RecipeDraft, websiteTextForAi } from "./recipe-import";
@@ -148,15 +148,13 @@ export async function saveRecipe(_prev: FormState, fd: FormData): Promise<FormSt
   const typedCuisine = str(fd, "cuisine", 60);
   const cuisine = cuisineOf(typedCuisine);
   const category = oneOf(str(fd, "category"), CATEGORIES, "");
-  // Picked emoji win. With none picked, they come from the title, else the Type.
-  const picks = cleanEmojiPicks(str(fd, "emoji", 200));
   const values = {
     title,
     description: str(fd, "description"),
     source_type: oneOf(str(fd, "source_type"), SOURCE_TYPES, sourceUrl ? guessSourceType(sourceUrl) : "manual"),
     source_url: sourceUrl,
     image_url: str(fd, "image_url", 2000),
-    emoji: (picks.length ? picks : autoEmoji(title, category)).join(" "),
+    emoji: emojiToSave(str(fd, "emoji", 200), title, category).join(" "),
     ...(cuisine || !typedCuisine ? { cuisine } : {}),
     category,
     servings: int(fd, "servings"),

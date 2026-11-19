@@ -1,11 +1,13 @@
 // Recipe emoji: the food emoji shown on a recipe card when there's no photo. A person picks up to
 // MAX_EMOJI from the grid, or saving picks them from the title with the rules below. No AI involved.
 
+import type { Category } from "./constants";
+
 export const MAX_EMOJI = 5;
 export const NO_TYPE_EMOJI = "🍽️";
 
 // Used when nothing in the title matches. Keyed by the Type's value in CATEGORIES.
-export const TYPE_EMOJI: Record<string, string> = {
+export const TYPE_EMOJI: Record<Category, string> = {
   main: "🥘",
   carbs: "🍚",
   side: "🥗",
@@ -182,12 +184,18 @@ export function autoEmoji(title: string, category = ""): string[] {
     i += 1;
   }
   const unique = [...new Set(found)].slice(0, MAX_EMOJI);
-  return unique.length ? unique : [TYPE_EMOJI[category] ?? NO_TYPE_EMOJI];
+  return unique.length ? unique : [TYPE_EMOJI[category as Category] ?? NO_TYPE_EMOJI];
 }
 
 // The picked emoji from a space-separated form value: only grid emoji, each once, at most MAX_EMOJI.
 export function cleanEmojiPicks(value: string): string[] {
   return [...new Set(value.split(/\s+/).filter((e) => ALLOWED.has(e)))].slice(0, MAX_EMOJI);
+}
+
+// What saving stores: the picked emoji, or with none picked, the ones from the title and Type.
+export function emojiToSave(picked: string, title: string, category = ""): string[] {
+  const picks = cleanEmojiPicks(picked);
+  return picks.length ? picks : autoEmoji(title, category);
 }
 
 // Saved emoji are stored as one space-separated string.

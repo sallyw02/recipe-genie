@@ -14,7 +14,7 @@ import {
   sourceTypeForLink,
 } from "@/lib/constants";
 import { formatQuantity, parseIngredientBlock } from "@/lib/ingredients";
-import { autoEmoji, emojiList, MAX_EMOJI, PICKER_EMOJI } from "@/lib/emoji";
+import { emojiList, emojiToSave, MAX_EMOJI, PICKER_EMOJI } from "@/lib/emoji";
 import { capitalizeTitle, extractLink, splitRecipeText } from "@/lib/recipe-text";
 import { RecipeImage } from "./recipe-card";
 
@@ -72,9 +72,9 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   };
 
   const parsed = useMemo(() => parseIngredientBlock(v.ingredients), [v.ingredients]);
-  // Picked emoji are saved as they are. With none picked, saving uses the ones worked out here.
+  // The emoji saving will store, shown in the Cover preview.
   const picks = emojiList(v.emoji);
-  const autoPicks = autoEmoji(v.title, v.category);
+  const coverEmoji = emojiToSave(v.emoji, v.title, v.category);
   function toggleEmoji(e: string) {
     setV((cur) => {
       const now = emojiList(cur.emoji);
@@ -340,7 +340,8 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
                 name="title"
                 value={v.title}
                 onChange={set("title")}
-                onBlur={() => setV((cur) => ({ ...cur, title: capitalizeTitle(cur.title) }))}
+                // Only a title typed here is capitalized, so an untouched one is saved as it was.
+                onBlur={() => setV((cur) => (cur.title === initial.title ? cur : { ...cur, title: capitalizeTitle(cur.title) }))}
                 className="input text-base"
                 required
               />
@@ -356,19 +357,19 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
                 <RecipeImage
                   src={v.image_url || null}
                   title={v.title}
-                  emoji={(picks.length ? picks : autoPicks).join(" ")}
+                  emoji={coverEmoji.join(" ")}
                   className="aspect-[4/3] w-full max-w-56 rounded-xl"
                 />
                 <div className="space-y-2">
                   <label className="label" htmlFor="image_url">Photo URL</label>
                   <input id="image_url" name="image_url" type="url" value={v.image_url} onChange={set("image_url")} className="input" placeholder="https://" />
                   <p className="text-xs text-muted">
-                    A photo shows first. Without one, the recipe card shows the emoji below.
+                    A photo shows first. Without one, the cover shows the emoji below.
                   </p>
                 </div>
               </div>
               <input type="hidden" name="emoji" value={v.emoji} />
-              <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
                 {picks.length ? (
                   <>
                     <span>Picked {picks.join("")}. Up to {MAX_EMOJI}, tap one again to remove it.</span>
@@ -377,7 +378,7 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
                     </button>
                   </>
                 ) : (
-                  <span>Using {autoPicks.join("")} from the title. Pick up to {MAX_EMOJI} below to choose your own.</span>
+                  <span>Using {coverEmoji.join("")} from the title. Pick up to {MAX_EMOJI} below to choose your own.</span>
                 )}
               </div>
               <div role="group" aria-label="Recipe emoji" className="grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded-lg border border-line p-1.5 sm:grid-cols-12">
