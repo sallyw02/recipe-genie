@@ -16,6 +16,7 @@ export interface Recipe {
   source_type: string;
   source_url: string;
   image_url: string;
+  emoji: string;
   cuisine: string;
   category: string;
   tags: string;
@@ -41,7 +42,7 @@ export interface RecipeIngredient {
 
 export type RecipeSummary = Pick<
   Recipe,
-  "id" | "title" | "image_url" | "cuisine" | "category" | "servings" | "source_type" | "source_url" | "favorite" | "prep_minutes" | "cook_minutes"
+  "id" | "title" | "image_url" | "emoji" | "cuisine" | "category" | "servings" | "source_type" | "source_url" | "favorite" | "prep_minutes" | "cook_minutes"
 > & { ingredient_count: number };
 
 export interface RecipeFilters {
@@ -75,7 +76,7 @@ export async function listRecipes(filters: RecipeFilters = {}): Promise<RecipeSu
 
   return [
     ...(await sql<RecipeSummary[]>`
-      SELECT r.id, r.title, r.image_url, r.cuisine, r.category, r.servings, r.source_type,
+      SELECT r.id, r.title, r.image_url, r.emoji, r.cuisine, r.category, r.servings, r.source_type,
              r.source_url, r.favorite, r.prep_minutes, r.cook_minutes,
              (SELECT COUNT(*)::int FROM recipe_ingredients i WHERE i.recipe_id = r.id) AS ingredient_count
       FROM recipes r

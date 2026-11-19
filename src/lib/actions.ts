@@ -27,6 +27,7 @@ import {
   parseIngredientBlock,
   parseIngredientLine,
 } from "./ingredients";
+import { autoEmoji, cleanEmojiPicks } from "./emoji";
 import { fetchRecipePage } from "./fetch-page";
 import { DAILY_AI_IMPORTS, MAX_AI_CHARS, type OrganizedRecipe } from "./recipe-ai";
 import { draftForStorage, extractRecipeFromHtml, type RecipeDraft, websiteTextForAi } from "./recipe-import";
@@ -146,14 +147,18 @@ export async function saveRecipe(_prev: FormState, fd: FormData): Promise<FormSt
   // shown in the menu so editing keeps it, and it is left as saved.
   const typedCuisine = str(fd, "cuisine", 60);
   const cuisine = cuisineOf(typedCuisine);
+  const category = oneOf(str(fd, "category"), CATEGORIES, "");
+  // Picked emoji win. With none picked, they come from the title, else the Type.
+  const picks = cleanEmojiPicks(str(fd, "emoji", 200));
   const values = {
     title,
     description: str(fd, "description"),
     source_type: oneOf(str(fd, "source_type"), SOURCE_TYPES, sourceUrl ? guessSourceType(sourceUrl) : "manual"),
     source_url: sourceUrl,
     image_url: str(fd, "image_url", 2000),
+    emoji: (picks.length ? picks : autoEmoji(title, category)).join(" "),
     ...(cuisine || !typedCuisine ? { cuisine } : {}),
-    category: oneOf(str(fd, "category"), CATEGORIES, ""),
+    category,
     servings: int(fd, "servings"),
     prep_minutes: int(fd, "prep_minutes"),
     cook_minutes: int(fd, "cook_minutes"),
@@ -309,7 +314,8 @@ export async function addMeal(_prev: FormState, fd: FormData): Promise<FormState
   if (!parseIngredientBlock(ingredients).length) return { error: "Add at least one ingredient." };
   await sql.begin(async (tx) => {
     const [{ id }] = await tx<{ id: number }[]>`
-      INSERT INTO recipes (user_id, title, servings) VALUES (${userId}, ${title}, ${servings}) RETURNING id`;
+      INSERT INTO recipes (user_id, title, servings, emoji)
+      VALUES (${userId}, ${title}, ${servings}, ${autoEmoji(title).join(" ")}) RETURNING id`;
     await writeIngredients(tx, id, ingredients);
     await tx`INSERT INTO meal_plan (user_id, date, slot, recipe_id, servings)
              VALUES (${userId}, ${date}, ${slot}, ${id}, ${servings})`;

@@ -14,7 +14,9 @@ import {
   sourceTypeForLink,
 } from "@/lib/constants";
 import { formatQuantity, parseIngredientBlock } from "@/lib/ingredients";
-import { extractLink, splitRecipeText } from "@/lib/recipe-text";
+import { autoEmoji, emojiList, MAX_EMOJI, PICKER_EMOJI } from "@/lib/emoji";
+import { capitalizeTitle, extractLink, splitRecipeText } from "@/lib/recipe-text";
+import { RecipeImage } from "./recipe-card";
 
 export interface RecipeFormValues {
   id?: number;
@@ -23,6 +25,7 @@ export interface RecipeFormValues {
   source_type: string;
   source_url: string;
   image_url: string;
+  emoji: string;
   cuisine: string;
   category: string;
   servings: number | null;
@@ -34,7 +37,7 @@ export interface RecipeFormValues {
 }
 
 export const EMPTY_RECIPE: RecipeFormValues = {
-  title: "", description: "", source_type: "manual", source_url: "", image_url: "", cuisine: "",
+  title: "", description: "", source_type: "manual", source_url: "", image_url: "", emoji: "", cuisine: "",
   category: "", servings: null, prep_minutes: null, cook_minutes: null,
   ingredients: "", instructions: "", notes: "",
 };
@@ -69,6 +72,16 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
   };
 
   const parsed = useMemo(() => parseIngredientBlock(v.ingredients), [v.ingredients]);
+  // Picked emoji are saved as they are. With none picked, saving uses the ones worked out here.
+  const picks = emojiList(v.emoji);
+  const autoPicks = autoEmoji(v.title, v.category);
+  function toggleEmoji(e: string) {
+    setV((cur) => {
+      const now = emojiList(cur.emoji);
+      const next = now.includes(e) ? now.filter((x) => x !== e) : [...now, e].slice(0, MAX_EMOJI);
+      return { ...cur, emoji: next.join(" ") };
+    });
+  }
   // A cuisine saved before the list was fixed stays selectable, and saving leaves it as it is.
   const cuisineOptions: string[] = v.cuisine && !cuisineOf(v.cuisine) ? [...CUISINES, v.cuisine] : [...CUISINES];
   // A new recipe has two tabs: Import fills the form from a link or copied text, Create is the form itself.
@@ -322,12 +335,69 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
           <div className="space-y-5">
             <div>
               <label className="label" htmlFor="title">Title</label>
-              <input id="title" name="title" value={v.title} onChange={set("title")} className="input text-base" required />
+              <input
+                id="title"
+                name="title"
+                value={v.title}
+                onChange={set("title")}
+                onBlur={() => setV((cur) => ({ ...cur, title: capitalizeTitle(cur.title) }))}
+                className="input text-base"
+                required
+              />
             </div>
             <div>
               <label className="label" htmlFor="description">Description</label>
               <textarea id="description" name="description" value={v.description} onChange={set("description")} rows={2} className="input" />
             </div>
+
+            <fieldset className="space-y-3">
+              <legend className="label">Cover</legend>
+              <div className="grid gap-4 sm:grid-cols-[14rem_1fr]">
+                <RecipeImage
+                  src={v.image_url || null}
+                  title={v.title}
+                  emoji={(picks.length ? picks : autoPicks).join(" ")}
+                  className="aspect-[4/3] w-full max-w-56 rounded-xl"
+                />
+                <div className="space-y-2">
+                  <label className="label" htmlFor="image_url">Photo URL</label>
+                  <input id="image_url" name="image_url" type="url" value={v.image_url} onChange={set("image_url")} className="input" placeholder="https://" />
+                  <p className="text-xs text-muted">
+                    A photo shows first. Without one, the recipe card shows the emoji below.
+                  </p>
+                </div>
+              </div>
+              <input type="hidden" name="emoji" value={v.emoji} />
+              <div className="flex flex-wrap items-center gap-2 text-sm" role="status">
+                {picks.length ? (
+                  <>
+                    <span>Picked {picks.join("")}. Up to {MAX_EMOJI}, tap one again to remove it.</span>
+                    <button type="button" onClick={() => setV((cur) => ({ ...cur, emoji: "" }))} className="btn px-2 py-0.5 text-xs">
+                      Clear
+                    </button>
+                  </>
+                ) : (
+                  <span>Using {autoPicks.join("")} from the title. Pick up to {MAX_EMOJI} below to choose your own.</span>
+                )}
+              </div>
+              <div role="group" aria-label="Recipe emoji" className="grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded-lg border border-line p-1.5 sm:grid-cols-12">
+                {PICKER_EMOJI.map((e) => {
+                  const on = picks.includes(e);
+                  return (
+                    <button
+                      key={e}
+                      type="button"
+                      onClick={() => toggleEmoji(e)}
+                      aria-pressed={on}
+                      disabled={!on && picks.length >= MAX_EMOJI}
+                      className={`grid h-10 place-items-center rounded-lg text-2xl transition disabled:opacity-30 ${on ? "bg-accent-soft ring-2 ring-accent" : "hover:bg-accent-soft"}`}
+                    >
+                      {e}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
 
             <div className="grid gap-4 md:grid-cols-2">
               <div>
@@ -418,10 +488,6 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
             <div>
               <label className="label" htmlFor="source_url">Link</label>
               <input id="source_url" name="source_url" type="url" value={v.source_url} onChange={setLink} className="input" placeholder="https://" />
-            </div>
-            <div>
-              <label className="label" htmlFor="image_url">Photo URL</label>
-              <input id="image_url" name="image_url" type="url" value={v.image_url} onChange={set("image_url")} className="input" placeholder="https://" />
             </div>
           </div>
 

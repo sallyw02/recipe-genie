@@ -20,9 +20,9 @@ When a new screen or feature needs a name, add it here in the same PR.
 | --- | --- | --- |
 | Recipe gallery | The page under the Recipes tab. It shows every saved recipe as a grid of recipe cards, with the gallery filters above. | `/recipes`, `RecipeLibrary` |
 | Gallery filters | The search box, cuisine menu, type chips and Favorites chip above the gallery. They can be combined, and "Clear" resets them. | `RecipeFilters` |
-| Recipe card | One tile in the recipe gallery. It shows the photo, title, favorite star, a summary line with cuisine, type, total time and ingredient count, and an "Original" link. Clicking the card opens recipe details. | `RecipeCard` |
+| Recipe card | One tile in the recipe gallery. It shows the cover, title, favorite star, a summary line with cuisine, type, total time and ingredient count, and an "Original" link. Clicking the card opens recipe details. | `RecipeCard` |
 | Recipe details | The full page for one recipe, opened by clicking a recipe card. It has the recipe header, ingredients, steps, notes and the side panel. | `/recipes/[id]`, `RecipeView` |
-| Recipe header | The top of recipe details: photo, title, "Open original" button, summary line, description, and the Favorite, Edit and Delete buttons. | |
+| Recipe header | The top of recipe details: cover, title, "Open original" button, summary line, description, and the Favorite, Edit and Delete buttons. | |
 | Servings scaler | The Serves control above the ingredients on recipe details. Its minus and plus buttons rescale the amounts shown, without changing the saved recipe. | `IngredientList` |
 | Side panel | The two boxes beside the ingredients on recipe details. "Plan it" puts the recipe on the meal planner, and "Add to a shopping list" copies its ingredients into a saved list. | `AddMealForm`, `addRecipeToList` |
 | Add a recipe page | The page behind the "+ Add recipe" button. It has two tabs, Import and Create, switched with the bar at the top. | `/recipes/new` |
@@ -31,7 +31,9 @@ When a new screen or feature needs a name, add it here in the same PR.
 | Copied text | The text pasted into the copied text box, in any format, such as a RedNote caption, a PDF or your own notes. | `paste` |
 | Fill in recipe | The button that turns copied text, or a recipe website's link, into a filled recipe form to check before saving. Copied text wins when both boxes are filled, and the link is then only saved. A website's published recipe data, or else its page text, is sent to Claude Haiku. RedNote and Instagram links can't be opened, so the page asks for the copied text. If AI is unavailable, copied text is sorted by headings like "Ingredients" and "Method", and a website's recipe data is used as it is. There is a daily limit. | `readRecipeLink`, `organizeRecipe`, `recipe-ai.ts`, `recipe-import.ts` |
 | Reorganize with AI | The same idea on the edit page. It rewrites the existing ingredients, steps and notes one per line, and nothing is saved until "Save changes". | `reorganizeWithAi` |
-| Recipe form | The fields from Title to Photo URL, used on the Create tab and the edit page. | `RecipeForm` |
+| Recipe form | The fields from Title to Link, used on the Create tab and the edit page. Leaving the Title field capitalizes each word except small ones like "with" and "and". | `RecipeForm`, `capitalizeTitle` |
+| Cover | The picture on a recipe card and in the recipe header. It is the photo when there is one, else the recipe emoji, else the title's first letter for recipes saved before emoji. The Cover section under Description on the recipe form has the Photo URL box and the emoji grid. | `RecipeImage` |
+| Recipe emoji | Up to 5 food emoji saved with a recipe. You pick them from the emoji grid, or saving picks them from food words in the title, in title order, with the Type's emoji when none match. Recipes saved before emoji keep none until they are saved again. | `emoji`, `autoEmoji`, `emoji.ts` |
 | Edit page | The page behind the Edit button on recipe details. | `/recipes/[id]/edit` |
 | Original link | The web address a recipe came from. It shows as "Original" on the recipe card and "Open original" on recipe details. | `source_url`, `sourceLink` |
 | Source | Where a recipe came from, such as My own, Website, Instagram or RedNote. Recipe details shows "From" plus the source only when there is no original link. | `source_type` |

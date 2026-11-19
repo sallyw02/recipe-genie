@@ -341,6 +341,20 @@ describe("saving a recipe", () => {
     const [{ tags }] = await sql`SELECT tags FROM recipes WHERE id = ${alice.recipe}`;
     expect(tags).toBe("weeknight");
   });
+
+  it("saves picked emoji, or emoji from the title when none are picked", async () => {
+    session.userId = ALICE;
+    const save = (emoji: string, category = "") =>
+      actions.saveRecipe({}, form({ id: alice.recipe, title: "Alice's soup", cuisine: "French", category, emoji, ingredients: "2 carrots" })).catch(ignoreRedirect);
+    const emojiNow = async () => (await data.getRecipe(alice.recipe))?.emoji;
+    await save("🥕 🧅");
+    expect(await emojiNow()).toBe("🥕 🧅");
+    await save("🚗 <b> 🥕");
+    expect(await emojiNow()).toBe("🥕");
+    await save("");
+    expect(await emojiNow()).toBe("🍲");
+    expect((await data.listRecipes())[0].emoji).toBe("🍲");
+  });
 });
 
 describe("reading a recipe link", () => {
