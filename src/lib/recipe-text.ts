@@ -96,3 +96,18 @@ export function extractLink(text: string): { link: string; text: string } {
   while (link.endsWith(")") && link.split("(").length < link.split(")").length) link = link.slice(0, -1).replace(/[.,;:!?\]]+$/, "");
   return { link, text: text.replace(link, "").replace(/[ \t]+$/gm, "").trim() };
 }
+
+// Small joining words stay lowercase in a title unless they come first.
+const SMALL_WORDS = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "with"]);
+
+// Capitalizes a typed title, "salmon with garlic butter" → "Salmon with Garlic Butter".
+// A word that already has a capital, like "BBQ" or "McDonald's", is left as typed.
+export function capitalizeTitle(title: string): string {
+  let first = true;
+  return title.replace(/\S+/g, (word) => {
+    const isFirst = first;
+    first = false;
+    if (/\p{Lu}/u.test(word) || (!isFirst && SMALL_WORDS.has(word))) return word;
+    return word.replace(/\p{Ll}/u, (c) => c.toUpperCase());
+  });
+}

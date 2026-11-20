@@ -36,7 +36,7 @@ async function RecipeView({ params }: Pick<PageProps<"/recipes/[id]">, "params">
   return (
     <article className="space-y-8">
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <RecipeImage src={recipe.image_url} title={recipe.title} className="aspect-[4/3] w-full rounded-xl" />
+        <RecipeImage src={recipe.image_url} title={recipe.title} emoji={recipe.emoji} className="aspect-[4/3] w-full rounded-xl" />
         <div className="flex flex-col gap-3">
           <Link href="/recipes" className="text-sm text-muted hover:text-ink">← All recipes</Link>
           <h1 className="page-title leading-tight">{recipe.title}</h1>

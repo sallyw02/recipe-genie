@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractLink, splitRecipeText } from "./recipe-text";
+import { capitalizeTitle, extractLink, splitRecipeText } from "./recipe-text";
 
 describe("splitRecipeText", () => {
   it("splits an English caption by headings", () => {
@@ -74,5 +74,24 @@ describe("extractLink", () => {
 
   it("returns the text unchanged when there is no link", () => {
     expect(extractLink("2 cups flour\n1 tsp salt")).toEqual({ link: "", text: "2 cups flour\n1 tsp salt" });
+  });
+});
+
+describe("capitalizeTitle", () => {
+  it("capitalizes each word but small joining words", () => {
+    expect(capitalizeTitle("salmon with garlic butter")).toBe("Salmon with Garlic Butter");
+    expect(capitalizeTitle("sweet and sour pork")).toBe("Sweet and Sour Pork");
+    expect(capitalizeTitle("the best banana bread of the year")).toBe("The Best Banana Bread of the Year");
+  });
+
+  it("leaves words that already have capitals", () => {
+    expect(capitalizeTitle("BBQ ribs from McDonald's")).toBe("BBQ Ribs from McDonald's");
+    expect(capitalizeTitle("Mapo tofu")).toBe("Mapo Tofu");
+  });
+
+  it("keeps spacing, hyphens and non-English titles", () => {
+    expect(capitalizeTitle("  beef stir-fry ")).toBe("  Beef Stir-fry ");
+    expect(capitalizeTitle("(easy) jalapeño poppers")).toBe("(Easy) Jalapeño Poppers");
+    expect(capitalizeTitle("番茄炒蛋")).toBe("番茄炒蛋");
   });
 });

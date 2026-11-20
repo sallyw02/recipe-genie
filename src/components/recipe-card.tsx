@@ -2,11 +2,22 @@ import Link from "next/link";
 import { ExternalLinkIcon } from "@/components/icons";
 import { categoryLabel, sourceLink } from "@/lib/constants";
 import type { RecipeSummary } from "@/lib/data";
+import { emojiList } from "@/lib/emoji";
 
-export function RecipeImage({ src, title, className = "" }: { src: string | null; title: string; className?: string }) {
+// The photo first, then the recipe's emoji, then the title's first letter for recipes saved before emoji.
+export function RecipeImage({ src, title, emoji = "", className = "" }: { src: string | null; title: string; emoji?: string; className?: string }) {
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element -- images come from arbitrary recipe sites
     return <img src={src} alt="" className={`object-cover ${className}`} referrerPolicy="no-referrer" />;
+  }
+  const list = emojiList(emoji);
+  if (list.length) {
+    const size = list.length <= 2 ? "text-6xl" : list.length === 3 ? "text-5xl" : "text-4xl";
+    return (
+      <div className={`flex flex-wrap place-content-center items-center gap-1 bg-accent-soft px-3 leading-none ${size} ${className}`} aria-hidden>
+        {list.map((e) => <span key={e}>{e}</span>)}
+      </div>
+    );
   }
   return (
     <div className={`grid place-items-center bg-accent-soft text-4xl font-bold text-accent ${className}`} aria-hidden>
@@ -22,7 +33,7 @@ export function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
   return (
     <div className="card group relative flex flex-col has-[h3_a:focus-visible]:outline-2 has-[h3_a:focus-visible]:outline-accent overflow-hidden transition duration-300 hover:-translate-y-1 hover:border-accent-200 hover:shadow-[0_12px_30px_-12px_rgb(242_92_84/0.35)]">
       <div className="overflow-hidden">
-        <RecipeImage src={recipe.image_url} title={recipe.title} className="aspect-[4/3] w-full transition duration-500 group-hover:scale-105" />
+        <RecipeImage src={recipe.image_url} title={recipe.title} emoji={recipe.emoji} className="aspect-[4/3] w-full transition duration-500 group-hover:scale-105" />
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-start justify-between gap-2">
