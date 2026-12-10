@@ -2,7 +2,7 @@ import "server-only";
 import { connection } from "next/server";
 import { cleanText, isRowId, likePattern } from "./constants";
 import { sql } from "./db";
-import { todayISO } from "./dates";
+import { addDays, todayISO } from "./dates";
 import { aggregateIngredients, AISLES, type AggregateInput, type Aisle } from "./ingredients";
 import { requireUser, requireUserId } from "./session";
 
@@ -253,13 +253,36 @@ export async function getShoppingList(id: number) {
   return list ? { ...list, items: await itemsFor(list.id) } : null;
 }
 
-export async function getDashboard(today: string, weekEnd: string) {
+// The newest saved list whose dates cover every day from start to end, so the Shopping page can point
+// to it instead of building a duplicate. Lists without dates never count.
+export async function getListCovering(start: string, end: string): Promise<{ id: number; name: string } | null> {
   await connection();
   const userId = await requireUserId();
-  const [counts] = await sql<{ recipes: number; lists: number }[]>`
+  const [list] = await sql<{ id: number; name: string }[]>`
+    SELECT id, name FROM shopping_lists
+    WHERE user_id = ${userId} AND start_date <= ${start} AND end_date >= ${end}
+    ORDER BY created_at DESC, id DESC LIMIT 1`;
+  return list ?? null;
+}
+
+// Feeds the Plan card on Home: how many meals are planned this week, next week (Monday to
+// Sunday) and any time after that, counting free-text meals too.
+export async function getDashboard(today: string, weekEnd: string, weekStart: string) {
+  await connection();
+  const userId = await requireUserId();
+  const nextStart = addDays(weekStart, 7);
+  const nextEnd = addDays(weekStart, 13);
+  const [{ recipes, lists, this_week, next_week, later }] = await sql<
+    { recipes: number; lists: number; this_week: number; next_week: number; later: number }[]
+  >`
     SELECT (SELECT COUNT(*)::int FROM recipes WHERE user_id = ${userId}) AS recipes,
-           (SELECT COUNT(*)::int FROM shopping_lists WHERE user_id = ${userId}) AS lists`;
-  return { counts, upcoming: await getPlan(today, weekEnd) };
+           (SELECT COUNT(*)::int FROM shopping_lists WHERE user_id = ${userId}) AS lists,
+           (SELECT COUNT(*)::int FROM meal_plan
+            WHERE user_id = ${userId} AND date BETWEEN ${weekStart} AND ${addDays(weekStart, 6)}) AS this_week,
+           (SELECT COUNT(*)::int FROM meal_plan
+            WHERE user_id = ${userId} AND date BETWEEN ${nextStart} AND ${nextEnd}) AS next_week,
+           (SELECT COUNT(*)::int FROM meal_plan WHERE user_id = ${userId} AND date > ${nextEnd}) AS later`;
+  return { counts: { recipes, lists }, planned: { thisWeek: this_week, nextWeek: next_week, later }, upcoming: await getPlan(today, weekEnd) };
 }
 
 export async function getAccountEmail(): Promise<string> {

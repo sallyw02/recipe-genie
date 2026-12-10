@@ -41,7 +41,7 @@ async function Planner({ searchParams }: Pick<PageProps<"/plan">, "searchParams"
             <button className="btn" title="Copy every meal from the previous week into this one">Copy last week</button>
           </form>
           <Link href={`/shopping?start=${start}&end=${end}`} className="btn btn-primary">
-            Shopping list for this week
+            Create the shopping list <span aria-hidden>→</span>
           </Link>
         </div>
       </div>

@@ -10,7 +10,8 @@ When a new screen or feature needs a name, add it here in the same PR.
 | --- | --- | --- |
 | Tab | One of the four links in the top bar: Home, Recipes, Planner and Shopping. | `nav.tsx` |
 | Profile button | The round face in the top right corner. It opens the Profile page, where you see your email and log out. | `/profile` |
-| Home page | The page under the Home tab. It has the "Shop for next week" banner, the "Save a recipe" and "Plan the week" quick links, and the next 7 days strip. | `/`, `Dashboard` |
+| Home page | The page under the Home tab. It has the Plan card, the "Save a recipe" link and the next 7 days strip. | `/`, `Dashboard` |
+| Plan card | The big colored card at the top of the Home page. It says how many meals are planned this week and next week, and how many after that when there are any, and opens the Planner on this week. Shopping lists are made from the Planner's "Create the shopping list" button or the Shopping tab, not from Home. | `PlanCard`, `getDashboard` |
 | Next 7 days strip | The row of seven day boxes on the Home page that shows what is planned from today onward. | `getDashboard` |
 | Account | Each person's private login. Nobody can see another account's recipes, plans or lists. | `session.ts` |
 
@@ -60,7 +61,7 @@ When a new screen or feature needs a name, add it here in the same PR.
 | --- | --- | --- |
 | Shopping page | The page under the Shopping tab. Saved lists are at the top and the list builder is below. | `/shopping` |
 | List builder | The "Build a list from your meal plan" box. You choose a date range with the This week, Next week or Next 2 weeks chips, or with From and To dates. | |
-| List preview | The added-up, aisle-grouped list for the chosen dates, before it is saved. Changes here stay on this screen until you click "Save as shopping list". | `PlanPreview`, `getPlannedShopping`, `aggregateIngredients` |
+| List preview | The added-up, aisle-grouped list for the chosen dates, before it is saved. Changes here stay on this screen until you click "Save as shopping list". If a saved list already covers those dates, a note links to it and the button says "Save another copy". | `PlanPreview`, `getPlannedShopping`, `aggregateIngredients` |
 | Saved list | A shopping list you saved. It has its own page where you rename it, check off items and add more. | `/shopping/[id]`, `ShoppingListView` |
 | Aisle | A group heading on a list, such as Produce or Dairy. | `AISLES` |
 | Item | One line on a list. It shows the ingredient name, the added-up amount, and below it the names of the recipes that need it. | `ShoppingItem`, `sources` |

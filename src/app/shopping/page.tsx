@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { DeleteListButton } from "@/components/delete-list-button";
 import { PlanPreview } from "@/components/plan-preview";
-import { getPlannedShopping, getToday, listShoppingLists } from "@/lib/data";
+import { getListCovering, getPlannedShopping, getToday, listShoppingLists } from "@/lib/data";
 import { addDays, formatRange, isISODate, nextWeekStart, startOfWeek } from "@/lib/dates";
 
 export default function ShoppingPage({ searchParams }: PageProps<"/shopping">) {
@@ -27,7 +27,11 @@ async function Shopping({ searchParams }: Pick<PageProps<"/shopping">, "searchPa
   const endParam = typeof sp.end === "string" && isISODate(sp.end) ? sp.end : addDays(start, 6);
   const end = endParam < start ? start : endParam;
 
-  const [{ items: all, meals }, lists] = await Promise.all([getPlannedShopping(start, end), listShoppingLists()]);
+  const [{ items: all, meals }, lists, saved] = await Promise.all([
+    getPlannedShopping(start, end),
+    listShoppingLists(),
+    getListCovering(start, end),
+  ]);
   const thisWeek = startOfWeek(today);
   const presets = [
     { label: "This week", start: thisWeek, end: addDays(thisWeek, 6) },
@@ -90,17 +94,26 @@ async function Shopping({ searchParams }: Pick<PageProps<"/shopping">, "searchPa
 
         <div className="space-y-3 border-t border-line pt-4">
           <h3 className="font-semibold">{formatRange(start, end)}</h3>
+          {saved && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-accent-50 p-4 text-sm">
+              <p>
+                You already saved <span className="font-semibold">{saved.name}</span> for these days.
+              </p>
+              <Link href={`/shopping/${saved.id}`} className="btn btn-primary">Open it</Link>
+            </div>
+          )}
           {all.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted">
-              Nothing planned with recipes for these days.{" "}
-              <Link href={`/plan?week=${start}`} className="text-accent underline">Open the planner</Link>
-            </p>
+            <div className="space-y-4 py-6 text-center">
+              <p className="text-sm text-muted">Nothing planned with recipes for these days. Plan some meals first, then come back for the list.</p>
+              <Link href={`/plan?week=${start}`} className="btn btn-primary">Open the planner</Link>
+            </div>
           ) : (
             <PlanPreview
               key={`${start}-${end}`}
               items={all}
               start={start}
               end={end}
+              alreadySaved={saved !== null}
               summary={[
                 `${meals.total} planned meals`,
                 meals.total > meals.with_recipe ? `${meals.total - meals.with_recipe} free-text meals have no ingredients` : "",
