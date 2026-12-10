@@ -49,10 +49,7 @@ async function Dashboard() {
             {banner.action} <span aria-hidden>→</span>
           </span>
         </Link>
-        <div className="grid gap-4">
-          <QuickLink href="/recipes/new" title="Save a recipe" body="Fill it in from a website link or copied text, or type it in." />
-          <QuickLink href="/plan" title="Plan this week" body="Drop recipes onto days in the calendar." />
-        </div>
+        <QuickLink href="/recipes/new" title="Save a recipe" body="Fill it in from a website link or copied text, or type it in." />
       </section>
 
       <section className="space-y-4">
