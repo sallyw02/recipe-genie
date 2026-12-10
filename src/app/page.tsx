@@ -17,8 +17,15 @@ async function Dashboard() {
   const end = addDays(today, 6);
   const next = nextWeekStart(today);
   const nextEnd = addDays(next, 6);
-  const { counts, nextWeekPlanned, upcoming } = await getDashboard(today, end, next, nextEnd);
-  const banner = nextWeekPlanned
+  const { counts, nextWeekPlanned, nextWeekList, upcoming } = await getDashboard(today, end, next, nextEnd);
+  const banner = nextWeekList
+    ? {
+        href: `/shopping/${nextWeekList.id}`,
+        title: "Your list for next week",
+        body: "Check items off at the store, or add and remove items.",
+        action: "Open the list",
+      }
+    : nextWeekPlanned
     ? {
         href: `/shopping?start=${next}&end=${nextEnd}`,
         title: "Shop for next week",

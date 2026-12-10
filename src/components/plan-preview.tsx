@@ -16,11 +16,14 @@ export function PlanPreview({
   start,
   end,
   summary,
+  alreadySaved = false,
 }: {
   items: AggregatedItem[];
   start: string;
   end: string;
   summary: string;
+  // A list for these dates exists, so saving again makes a second copy.
+  alreadySaved?: boolean;
 }) {
   const [have, setHave] = useState<Set<string>>(new Set());
   const [addedBack, setAddedBack] = useState<Set<string>>(new Set());
@@ -95,7 +98,7 @@ export function PlanPreview({
           {keptStaples.map((i) => (
             <input key={i.key} type="hidden" name="keep" value={i.name} />
           ))}
-          <button className="btn btn-primary">Save as shopping list</button>
+          <button className={alreadySaved ? "btn" : "btn btn-primary"}>{alreadySaved ? "Save another copy" : "Save as shopping list"}</button>
         </form>
       </div>
 

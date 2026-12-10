@@ -253,8 +253,21 @@ export async function getShoppingList(id: number) {
   return list ? { ...list, items: await itemsFor(list.id) } : null;
 }
 
-// nextWeekPlanned picks the Home page banner: "Plan next week" until next week has at least
-// one meal with a recipe, then "Shop for next week". Meals without a recipe add nothing to a list.
+// The newest saved list whose dates cover every day from start to end, so the Home banner and
+// the Shopping page can open it instead of building a duplicate. Lists without dates never count.
+export async function getListCovering(start: string, end: string): Promise<{ id: number; name: string } | null> {
+  await connection();
+  const userId = await requireUserId();
+  const [list] = await sql<{ id: number; name: string }[]>`
+    SELECT id, name FROM shopping_lists
+    WHERE user_id = ${userId} AND start_date <= ${start} AND end_date >= ${end}
+    ORDER BY created_at DESC, id DESC LIMIT 1`;
+  return list ?? null;
+}
+
+// nextWeekPlanned and nextWeekList pick the Home banner: "Plan next week" until next week has at
+// least one meal with a recipe, then "Shop for next week", then the saved list once there is one.
+// Meals without a recipe add nothing to a list.
 export async function getDashboard(today: string, weekEnd: string, nextStart: string, nextEnd: string) {
   await connection();
   const userId = await requireUserId();
@@ -263,7 +276,8 @@ export async function getDashboard(today: string, weekEnd: string, nextStart: st
            (SELECT COUNT(*)::int FROM shopping_lists WHERE user_id = ${userId}) AS lists,
            EXISTS (SELECT 1 FROM meal_plan WHERE user_id = ${userId} AND recipe_id IS NOT NULL
                    AND date BETWEEN ${nextStart} AND ${nextEnd}) AS next_week_planned`;
-  return { counts: { recipes, lists }, nextWeekPlanned: next_week_planned, upcoming: await getPlan(today, weekEnd) };
+  const [nextWeekList, upcoming] = await Promise.all([getListCovering(nextStart, nextEnd), getPlan(today, weekEnd)]);
+  return { counts: { recipes, lists }, nextWeekPlanned: next_week_planned, nextWeekList, upcoming };
 }
 
 export async function getAccountEmail(): Promise<string> {

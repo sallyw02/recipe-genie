@@ -130,7 +130,9 @@ describe("private data", () => {
     expect(await data.listRecipes()).toHaveLength(1);
     expect((await data.getRecipe(alice.recipe))?.ingredients).toHaveLength(3);
     expect((await data.getShoppingList(alice.list))?.items.length).toBeGreaterThan(0);
-    expect((await data.getDashboard(DATE, DATE, DATE, DATE)).nextWeekPlanned).toBe(true);
+    expect(await data.getDashboard(DATE, DATE, DATE, DATE)).toMatchObject({ nextWeekPlanned: true, nextWeekList: { id: alice.list } });
+    expect(await data.getListCovering(DATE, DATE)).toMatchObject({ id: alice.list });
+    expect(await data.getListCovering(DATE, "2026-11-10")).toBeNull();
   });
 
   it("shows another user nothing", async () => {
@@ -145,7 +147,8 @@ describe("private data", () => {
     expect(await data.getPlannedShopping(DATE, DATE)).toMatchObject({ items: [], meals: { total: 0 } });
     expect(await data.listShoppingLists()).toEqual([]);
     expect(await data.getShoppingList(alice.list)).toBeNull();
-    expect(await data.getDashboard(DATE, DATE, DATE, DATE)).toMatchObject({ counts: { recipes: 0, lists: 0 }, nextWeekPlanned: false, upcoming: [] });
+    expect(await data.getDashboard(DATE, DATE, DATE, DATE)).toMatchObject({ counts: { recipes: 0, lists: 0 }, nextWeekPlanned: false, nextWeekList: null, upcoming: [] });
+    expect(await data.getListCovering(DATE, DATE)).toBeNull();
   });
 
   it("stops another user changing anything, even with the right IDs", async () => {
@@ -186,6 +189,7 @@ describe("private data", () => {
     expect(items.find((i) => i.name === "salt")).toMatchObject({ keep: true, have: false });
     expect(items.find((i) => i.name === "carrot")).toMatchObject({ keep: false, have: true });
     expect(items.find((i) => i.name === "onion")).toMatchObject({ keep: false, have: false });
+    expect(await data.getListCovering(DATE, DATE)).toMatchObject({ id: newest.id });
   });
 
   it("keeps staples you type or edit into a list on that list", async () => {
