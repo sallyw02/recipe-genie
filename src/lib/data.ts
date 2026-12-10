@@ -265,23 +265,24 @@ export async function getListCovering(start: string, end: string): Promise<{ id:
   return list ?? null;
 }
 
-// Feeds the Plan card on Home: how many meals are planned this week and next week, Monday to
-// Sunday, counting free-text meals too.
+// Feeds the Plan card on Home: how many meals are planned this week, next week (Monday to
+// Sunday) and any time after that, counting free-text meals too.
 export async function getDashboard(today: string, weekEnd: string, weekStart: string) {
   await connection();
   const userId = await requireUserId();
   const nextStart = addDays(weekStart, 7);
   const nextEnd = addDays(weekStart, 13);
-  const [{ recipes, lists, this_week, next_week }] = await sql<
-    { recipes: number; lists: number; this_week: number; next_week: number }[]
+  const [{ recipes, lists, this_week, next_week, later }] = await sql<
+    { recipes: number; lists: number; this_week: number; next_week: number; later: number }[]
   >`
     SELECT (SELECT COUNT(*)::int FROM recipes WHERE user_id = ${userId}) AS recipes,
            (SELECT COUNT(*)::int FROM shopping_lists WHERE user_id = ${userId}) AS lists,
            (SELECT COUNT(*)::int FROM meal_plan
             WHERE user_id = ${userId} AND date BETWEEN ${weekStart} AND ${addDays(weekStart, 6)}) AS this_week,
            (SELECT COUNT(*)::int FROM meal_plan
-            WHERE user_id = ${userId} AND date BETWEEN ${nextStart} AND ${nextEnd}) AS next_week`;
-  return { counts: { recipes, lists }, planned: { thisWeek: this_week, nextWeek: next_week }, upcoming: await getPlan(today, weekEnd) };
+            WHERE user_id = ${userId} AND date BETWEEN ${nextStart} AND ${nextEnd}) AS next_week,
+           (SELECT COUNT(*)::int FROM meal_plan WHERE user_id = ${userId} AND date > ${nextEnd}) AS later`;
+  return { counts: { recipes, lists }, planned: { thisWeek: this_week, nextWeek: next_week, later }, upcoming: await getPlan(today, weekEnd) };
 }
 
 export async function getAccountEmail(): Promise<string> {

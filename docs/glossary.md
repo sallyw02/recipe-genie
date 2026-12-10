@@ -11,7 +11,7 @@ When a new screen or feature needs a name, add it here in the same PR.
 | Tab | One of the four links in the top bar: Home, Recipes, Planner and Shopping. | `nav.tsx` |
 | Profile button | The round face in the top right corner. It opens the Profile page, where you see your email and log out. | `/profile` |
 | Home page | The page under the Home tab. It has the Plan card, the "Save a recipe" link and the next 7 days strip. | `/`, `Dashboard` |
-| Plan card | The big colored card at the top of the Home page. It says how many meals are planned this week and next week, and opens the Planner on this week. Shopping lists are made from the Planner's "Make the shopping list" button or the Shopping tab, not from Home. | `PlanCard`, `getDashboard` |
+| Plan card | The big colored card at the top of the Home page. It says how many meals are planned this week and next week, and how many after that when there are any, and opens the Planner on this week. Shopping lists are made from the Planner's "Create the shopping list" button or the Shopping tab, not from Home. | `PlanCard`, `getDashboard` |
 | Next 7 days strip | The row of seven day boxes on the Home page that shows what is planned from today onward. | `getDashboard` |
 | Account | Each person's private login. Nobody can see another account's recipes, plans or lists. | `session.ts` |
 

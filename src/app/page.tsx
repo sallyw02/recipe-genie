@@ -23,7 +23,15 @@ async function Dashboard() {
     <div className="space-y-12">
       <section className="grid gap-3 lg:grid-cols-[1.6fr_1fr] lg:gap-4">
         <h1 className="sr-only">Home</h1>
-        <PlanCard status={`This week: ${meals(planned.thisWeek)} · Next week: ${meals(planned.nextWeek)}`} />
+        <PlanCard
+          status={[
+            `This week: ${meals(planned.thisWeek)}`,
+            `Next week: ${meals(planned.nextWeek)}`,
+            planned.later > 0 ? `Later: ${meals(planned.later)}` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        />
         <Link
           href="/recipes/new"
           className="group flex items-center justify-between gap-4 rounded-3xl border border-line bg-surface px-5 py-4 transition hover:border-ink"
@@ -92,7 +100,7 @@ async function Dashboard() {
 }
 
 // The Plan card is always the highlighted one. It isn't tied to one week: the Planner opens on
-// this week, and its "Make the shopping list" button turns any week into a list.
+// this week, and its "Create the shopping list" button turns any week into a list.
 function PlanCard({ status }: { status: string }) {
   return (
     <Link href="/plan" className="group relative isolate flex flex-col overflow-hidden rounded-3xl bg-accent p-6 text-accent-ink">
