@@ -253,7 +253,7 @@ export async function getShoppingList(id: number) {
   return list ? { ...list, items: await itemsFor(list.id) } : null;
 }
 
-// The newest saved list whose dates cover every day from start to end, so the Home banner and
+// The newest saved list whose dates cover every day from start to end, so the Shop card on Home and
 // the Shopping page can open it instead of building a duplicate. Lists without dates never count.
 export async function getListCovering(start: string, end: string): Promise<{ id: number; name: string } | null> {
   await connection();
@@ -265,19 +265,29 @@ export async function getListCovering(start: string, end: string): Promise<{ id:
   return list ?? null;
 }
 
-// nextWeekPlanned and nextWeekList pick the Home banner: "Plan next week" until next week has at
-// least one meal with a recipe, then "Shop for next week", then the saved list once there is one.
-// Meals without a recipe add nothing to a list.
+// Feeds the Plan and Shop cards on Home. nextWeekMeals counts every meal planned next week;
+// nextWeekPlanned is true once one of them has a recipe, since meals without a recipe add
+// nothing to a list. nextWeekList is the saved list covering next week, if any.
 export async function getDashboard(today: string, weekEnd: string, nextStart: string, nextEnd: string) {
   await connection();
   const userId = await requireUserId();
-  const [{ recipes, lists, next_week_planned }] = await sql<{ recipes: number; lists: number; next_week_planned: boolean }[]>`
+  const [{ recipes, lists, next_total, next_with_recipe }] = await sql<
+    { recipes: number; lists: number; next_total: number; next_with_recipe: number }[]
+  >`
     SELECT (SELECT COUNT(*)::int FROM recipes WHERE user_id = ${userId}) AS recipes,
            (SELECT COUNT(*)::int FROM shopping_lists WHERE user_id = ${userId}) AS lists,
-           EXISTS (SELECT 1 FROM meal_plan WHERE user_id = ${userId} AND recipe_id IS NOT NULL
-                   AND date BETWEEN ${nextStart} AND ${nextEnd}) AS next_week_planned`;
+           (SELECT COUNT(*)::int FROM meal_plan
+            WHERE user_id = ${userId} AND date BETWEEN ${nextStart} AND ${nextEnd}) AS next_total,
+           (SELECT COUNT(recipe_id)::int FROM meal_plan
+            WHERE user_id = ${userId} AND date BETWEEN ${nextStart} AND ${nextEnd}) AS next_with_recipe`;
   const [nextWeekList, upcoming] = await Promise.all([getListCovering(nextStart, nextEnd), getPlan(today, weekEnd)]);
-  return { counts: { recipes, lists }, nextWeekPlanned: next_week_planned, nextWeekList, upcoming };
+  return {
+    counts: { recipes, lists },
+    nextWeekMeals: next_total,
+    nextWeekPlanned: next_with_recipe > 0,
+    nextWeekList,
+    upcoming,
+  };
 }
 
 export async function getAccountEmail(): Promise<string> {

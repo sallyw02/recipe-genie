@@ -130,7 +130,7 @@ describe("private data", () => {
     expect(await data.listRecipes()).toHaveLength(1);
     expect((await data.getRecipe(alice.recipe))?.ingredients).toHaveLength(3);
     expect((await data.getShoppingList(alice.list))?.items.length).toBeGreaterThan(0);
-    expect(await data.getDashboard(DATE, DATE, DATE, DATE)).toMatchObject({ nextWeekPlanned: true, nextWeekList: { id: alice.list } });
+    expect(await data.getDashboard(DATE, DATE, DATE, DATE)).toMatchObject({ nextWeekMeals: 1, nextWeekPlanned: true, nextWeekList: { id: alice.list } });
     expect(await data.getListCovering(DATE, DATE)).toMatchObject({ id: alice.list });
     expect(await data.getListCovering(DATE, "2026-11-10")).toBeNull();
   });
@@ -147,7 +147,7 @@ describe("private data", () => {
     expect(await data.getPlannedShopping(DATE, DATE)).toMatchObject({ items: [], meals: { total: 0 } });
     expect(await data.listShoppingLists()).toEqual([]);
     expect(await data.getShoppingList(alice.list)).toBeNull();
-    expect(await data.getDashboard(DATE, DATE, DATE, DATE)).toMatchObject({ counts: { recipes: 0, lists: 0 }, nextWeekPlanned: false, nextWeekList: null, upcoming: [] });
+    expect(await data.getDashboard(DATE, DATE, DATE, DATE)).toMatchObject({ counts: { recipes: 0, lists: 0 }, nextWeekMeals: 0, nextWeekPlanned: false, nextWeekList: null, upcoming: [] });
     expect(await data.getListCovering(DATE, DATE)).toBeNull();
   });
 

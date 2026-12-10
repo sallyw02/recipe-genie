@@ -10,8 +10,8 @@ When a new screen or feature needs a name, add it here in the same PR.
 | --- | --- | --- |
 | Tab | One of the four links in the top bar: Home, Recipes, Planner and Shopping. | `nav.tsx` |
 | Profile button | The round face in the top right corner. It opens the Profile page, where you see your email and log out. | `/profile` |
-| Home page | The page under the Home tab. It has the Home banner, the "Save a recipe" quick link, and the next 7 days strip. | `/`, `Dashboard` |
-| Home banner | The big colored card at the top of the Home page. It says "Plan next week" and opens the Planner until next week has at least one meal with a recipe. Then it says "Shop for next week" and opens the Shopping page for those dates. Once a saved list covers all of next week, it says "Your list for next week" and opens the newest such list. | `getDashboard`, `getListCovering` |
+| Home page | The page under the Home tab. It has the Home cards and the next 7 days strip. | `/`, `Dashboard` |
+| Home cards | The Plan, Shop and Save a recipe cards at the top of the Home page. They always appear in that order. Plan opens the Planner on next week and says how many meals are planned. Shop opens the saved list that covers next week, or the list builder when there is none. The card for the next step is highlighted: Plan until next week has a meal with a recipe, then Shop. | `StepCard`, `getDashboard`, `getListCovering` |
 | Next 7 days strip | The row of seven day boxes on the Home page that shows what is planned from today onward. | `getDashboard` |
 | Account | Each person's private login. Nobody can see another account's recipes, plans or lists. | `session.ts` |
 

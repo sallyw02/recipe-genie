@@ -17,46 +17,42 @@ async function Dashboard() {
   const end = addDays(today, 6);
   const next = nextWeekStart(today);
   const nextEnd = addDays(next, 6);
-  const { counts, nextWeekPlanned, nextWeekList, upcoming } = await getDashboard(today, end, next, nextEnd);
-  const banner = nextWeekList
-    ? {
-        href: `/shopping/${nextWeekList.id}`,
-        title: "Your list for next week",
-        body: "Check items off at the store, or add and remove items.",
-        action: "Open the list",
-      }
-    : nextWeekPlanned
-    ? {
-        href: `/shopping?start=${next}&end=${nextEnd}`,
-        title: "Shop for next week",
-        body: "Everything you planned for next week, added up by aisle.",
-        action: "Build the list",
-      }
-    : {
-        href: `/plan?week=${next}`,
-        title: "Plan next week",
-        body: "Drop recipes onto days, then turn them into one shopping list.",
-        action: "Open the planner",
-      };
+  const { counts, nextWeekMeals, nextWeekPlanned, nextWeekList, upcoming } = await getDashboard(today, end, next, nextEnd);
+  // The cards keep their order. The highlight marks the next step: Plan until next week has a
+  // meal with a recipe, then Shop.
+  const shopNext = nextWeekPlanned || nextWeekList !== null;
+  const range = formatRange(next, nextEnd);
   const slotOrder = MEAL_SLOTS.map((s) => s.value as string);
 
   return (
     <div className="space-y-12">
-      <section className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
-        <Link
-          href={banner.href}
-          className="group relative isolate overflow-hidden rounded-3xl bg-accent p-7 text-accent-ink sm:p-10"
-        >
-          <span aria-hidden className="absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-accent-ink/10 transition duration-500 group-hover:scale-110" />
-          <span aria-hidden className="absolute -bottom-24 right-24 -z-10 h-48 w-48 rounded-full bg-accent-ink/10 transition duration-500 group-hover:-translate-y-3" />
-          <p className="text-xs font-semibold uppercase tracking-wider opacity-80">{formatRange(next, nextEnd)}</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-5xl">{banner.title}</h1>
-          <p className="mt-3 max-w-sm text-sm opacity-90 sm:text-base">{banner.body}</p>
-          <span className="mt-8 inline-flex items-center gap-2 rounded-full bg-accent-ink px-5 py-2.5 text-sm font-semibold text-accent transition group-hover:gap-3">
-            {banner.action} <span aria-hidden>→</span>
-          </span>
-        </Link>
-        <QuickLink href="/recipes/new" title="Save a recipe" body="Fill it in from a website link or copied text, or type it in." />
+      <section className="grid gap-4 lg:grid-cols-3">
+        <h1 className="sr-only">Home</h1>
+        <StepCard
+          href={`/plan?week=${next}`}
+          title="Plan"
+          status={nextWeekMeals === 0 ? "Next week: nothing planned yet" : `Next week: ${nextWeekMeals} ${nextWeekMeals === 1 ? "meal" : "meals"} planned`}
+          body="Drop recipes onto days. Use the arrows to plan further ahead."
+          action="Open the planner"
+          highlight={!shopNext}
+          eyebrow={range}
+        />
+        <StepCard
+          href={nextWeekList ? `/shopping/${nextWeekList.id}` : `/shopping?start=${next}&end=${nextEnd}`}
+          title="Shop"
+          status={nextWeekList ? "Next week's list is saved" : nextWeekPlanned ? "Ready to build from your plan" : "Plan some meals first"}
+          body={nextWeekList ? "Check items off, or add and remove items." : "Everything you planned, added up by aisle."}
+          action={nextWeekList ? "Open the list" : "Build the list"}
+          highlight={shopNext}
+          eyebrow={range}
+        />
+        <StepCard
+          href="/recipes/new"
+          title="Save a recipe"
+          body="Fill it in from a website link or copied text, or type it in."
+          action="Add a recipe"
+          eyebrow={`${counts.recipes} ${counts.recipes === 1 ? "recipe" : "recipes"} saved`}
+        />
       </section>
 
       <section className="space-y-4">
@@ -109,18 +105,45 @@ async function Dashboard() {
   );
 }
 
-function QuickLink({ href, title, body }: { href: string; title: string; body: string }) {
+function StepCard({
+  href,
+  title,
+  status,
+  body,
+  action,
+  highlight = false,
+  eyebrow,
+}: {
+  href: string;
+  title: string;
+  status?: string;
+  body: string;
+  action: string;
+  highlight?: boolean;
+  eyebrow: string;
+}) {
   return (
-    <Link href={href} className="card group flex items-center justify-between gap-4 p-6 transition hover:border-ink">
-      <div>
-        <p className="text-lg font-bold tracking-tight">{title}</p>
-        <p className="mt-1 text-sm text-muted">{body}</p>
-      </div>
+    <Link
+      href={href}
+      className={`group relative isolate flex flex-col overflow-hidden rounded-3xl p-6 transition sm:p-7 ${
+        highlight ? "bg-accent text-accent-ink" : "border border-line bg-surface hover:border-ink"
+      }`}
+    >
+      {highlight && (
+        <span aria-hidden className="absolute -right-16 -top-20 -z-10 h-56 w-56 rounded-full bg-accent-ink/10 transition duration-500 group-hover:scale-110" />
+      )}
+      <p className={`text-xs font-semibold uppercase tracking-wider ${highlight ? "opacity-80" : "text-muted"}`}>
+        {eyebrow}
+      </p>
+      <h2 className="mt-2 text-3xl font-bold tracking-tight">{title}</h2>
+      {status && <p className={`mt-2 text-sm font-semibold ${highlight ? "" : "text-accent"}`}>{status}</p>}
+      <p className={`mt-1 text-sm ${highlight ? "opacity-90" : "text-muted"}`}>{body}</p>
       <span
-        aria-hidden
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent-50 text-accent transition group-hover:bg-accent group-hover:text-accent-ink"
+        className={`mt-6 inline-flex w-fit items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition group-hover:gap-3 ${
+          highlight ? "bg-accent-ink text-accent" : "bg-accent-50 text-accent"
+        }`}
       >
-        →
+        {action} <span aria-hidden>→</span>
       </span>
     </Link>
   );
