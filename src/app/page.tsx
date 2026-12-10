@@ -51,7 +51,7 @@ async function Dashboard() {
         </Link>
         <div className="grid gap-4">
           <QuickLink href="/recipes/new" title="Save a recipe" body="Fill it in from a website link or copied text, or type it in." />
-          <QuickLink href="/plan" title="Plan the week" body="Drop recipes onto days in the calendar." />
+          <QuickLink href="/plan" title="Plan this week" body="Drop recipes onto days in the calendar." />
         </div>
       </section>
 
