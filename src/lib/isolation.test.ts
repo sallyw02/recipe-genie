@@ -130,6 +130,7 @@ describe("private data", () => {
     expect(await data.listRecipes()).toHaveLength(1);
     expect((await data.getRecipe(alice.recipe))?.ingredients).toHaveLength(3);
     expect((await data.getShoppingList(alice.list))?.items.length).toBeGreaterThan(0);
+    expect((await data.getDashboard(DATE, DATE, DATE, DATE)).nextWeekPlanned).toBe(true);
   });
 
   it("shows another user nothing", async () => {
@@ -144,7 +145,7 @@ describe("private data", () => {
     expect(await data.getPlannedShopping(DATE, DATE)).toMatchObject({ items: [], meals: { total: 0 } });
     expect(await data.listShoppingLists()).toEqual([]);
     expect(await data.getShoppingList(alice.list)).toBeNull();
-    expect(await data.getDashboard(DATE, DATE)).toMatchObject({ counts: { recipes: 0, lists: 0 }, upcoming: [] });
+    expect(await data.getDashboard(DATE, DATE, DATE, DATE)).toMatchObject({ counts: { recipes: 0, lists: 0 }, nextWeekPlanned: false, upcoming: [] });
   });
 
   it("stops another user changing anything, even with the right IDs", async () => {

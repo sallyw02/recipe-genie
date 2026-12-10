@@ -91,10 +91,10 @@ async function Shopping({ searchParams }: Pick<PageProps<"/shopping">, "searchPa
         <div className="space-y-3 border-t border-line pt-4">
           <h3 className="font-semibold">{formatRange(start, end)}</h3>
           {all.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted">
-              Nothing planned with recipes for these days.{" "}
-              <Link href={`/plan?week=${start}`} className="text-accent underline">Open the planner</Link>
-            </p>
+            <div className="space-y-4 py-6 text-center">
+              <p className="text-sm text-muted">Nothing planned with recipes for these days. Plan some meals first, then come back for the list.</p>
+              <Link href={`/plan?week=${start}`} className="btn btn-primary">Open the planner</Link>
+            </div>
           ) : (
             <PlanPreview
               key={`${start}-${end}`}

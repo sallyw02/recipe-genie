@@ -253,13 +253,17 @@ export async function getShoppingList(id: number) {
   return list ? { ...list, items: await itemsFor(list.id) } : null;
 }
 
-export async function getDashboard(today: string, weekEnd: string) {
+// nextWeekPlanned picks the Home page banner: "Plan next week" until next week has at least
+// one meal with a recipe, then "Shop for next week". Meals without a recipe add nothing to a list.
+export async function getDashboard(today: string, weekEnd: string, nextStart: string, nextEnd: string) {
   await connection();
   const userId = await requireUserId();
-  const [counts] = await sql<{ recipes: number; lists: number }[]>`
+  const [{ recipes, lists, next_week_planned }] = await sql<{ recipes: number; lists: number; next_week_planned: boolean }[]>`
     SELECT (SELECT COUNT(*)::int FROM recipes WHERE user_id = ${userId}) AS recipes,
-           (SELECT COUNT(*)::int FROM shopping_lists WHERE user_id = ${userId}) AS lists`;
-  return { counts, upcoming: await getPlan(today, weekEnd) };
+           (SELECT COUNT(*)::int FROM shopping_lists WHERE user_id = ${userId}) AS lists,
+           EXISTS (SELECT 1 FROM meal_plan WHERE user_id = ${userId} AND recipe_id IS NOT NULL
+                   AND date BETWEEN ${nextStart} AND ${nextEnd}) AS next_week_planned`;
+  return { counts: { recipes, lists }, nextWeekPlanned: next_week_planned, upcoming: await getPlan(today, weekEnd) };
 }
 
 export async function getAccountEmail(): Promise<string> {

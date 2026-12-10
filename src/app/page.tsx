@@ -15,24 +15,38 @@ export default function Home() {
 async function Dashboard() {
   const today = await getToday();
   const end = addDays(today, 6);
-  const { counts, upcoming } = await getDashboard(today, end);
   const next = nextWeekStart(today);
+  const nextEnd = addDays(next, 6);
+  const { counts, nextWeekPlanned, upcoming } = await getDashboard(today, end, next, nextEnd);
+  const banner = nextWeekPlanned
+    ? {
+        href: `/shopping?start=${next}&end=${nextEnd}`,
+        title: "Shop for next week",
+        body: "Everything you planned for next week, added up by aisle.",
+        action: "Build the list",
+      }
+    : {
+        href: `/plan?week=${next}`,
+        title: "Plan next week",
+        body: "Drop recipes onto days, then turn them into one shopping list.",
+        action: "Open the planner",
+      };
   const slotOrder = MEAL_SLOTS.map((s) => s.value as string);
 
   return (
     <div className="space-y-12">
       <section className="grid gap-4 lg:grid-cols-[1.5fr_1fr]">
         <Link
-          href={`/shopping?start=${next}&end=${addDays(next, 6)}`}
+          href={banner.href}
           className="group relative isolate overflow-hidden rounded-3xl bg-accent p-7 text-accent-ink sm:p-10"
         >
           <span aria-hidden className="absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-accent-ink/10 transition duration-500 group-hover:scale-110" />
           <span aria-hidden className="absolute -bottom-24 right-24 -z-10 h-48 w-48 rounded-full bg-accent-ink/10 transition duration-500 group-hover:-translate-y-3" />
-          <p className="text-xs font-semibold uppercase tracking-wider opacity-80">{formatRange(next, addDays(next, 6))}</p>
-          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-5xl">Shop for next week</h1>
-          <p className="mt-3 max-w-sm text-sm opacity-90 sm:text-base">Everything you planned for next week, added up by aisle.</p>
+          <p className="text-xs font-semibold uppercase tracking-wider opacity-80">{formatRange(next, nextEnd)}</p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-5xl">{banner.title}</h1>
+          <p className="mt-3 max-w-sm text-sm opacity-90 sm:text-base">{banner.body}</p>
           <span className="mt-8 inline-flex items-center gap-2 rounded-full bg-accent-ink px-5 py-2.5 text-sm font-semibold text-accent transition group-hover:gap-3">
-            Build the list <span aria-hidden>→</span>
+            {banner.action} <span aria-hidden>→</span>
           </span>
         </Link>
         <div className="grid gap-4">
