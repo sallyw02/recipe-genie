@@ -23,6 +23,8 @@ async function Planner({ searchParams }: Pick<PageProps<"/plan">, "searchParams"
   const end = days[6];
   const meals = await getPlan(start, end);
   const thisWeek = startOfWeek(today);
+  // The tutorial outlines today, or the first day when another week is on screen.
+  const tourDay = start === thisWeek ? today : start;
 
   return (
     <div className="space-y-5">
@@ -54,7 +56,7 @@ async function Planner({ searchParams }: Pick<PageProps<"/plan">, "searchParams"
 
       <div className="grid gap-3 md:grid-cols-7">
         {days.map((d) => (
-          <section key={d} data-tour={d === today || (d === start && start !== thisWeek) ? "plan-day" : undefined} className={`flex flex-col gap-3 rounded-2xl border p-3 ${d === today ? "border-accent-200 bg-accent-50" : "border-line bg-surface"}`}>
+          <section key={d} data-tour={d === tourDay ? "plan-day" : undefined} className={`flex flex-col gap-3 rounded-2xl border p-3 ${d === today ? "border-accent-200 bg-accent-50" : "border-line bg-surface"}`}>
             <h2 className="flex items-baseline justify-between text-sm font-semibold">
               {formatDay(d, { weekday: "short" })}
               <span className={`text-xs font-normal ${d === today ? "text-accent" : "text-muted"}`}>{formatDay(d, { day: "numeric", month: "short" })}</span>

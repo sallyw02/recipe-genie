@@ -115,7 +115,7 @@ export async function markTutorialSeen() {
   if (error) {
     // The tour opens once per visit anyway, so the next visit simply tries again.
     console.error("Couldn't mark the tutorial as seen", error.message);
-    return;
+    return refresh();
   }
   // The session token still says "pending" until it is reissued. If this fails, the next
   // automatic token refresh picks up the change.
