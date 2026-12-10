@@ -64,7 +64,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     path: "/",
     target: "save-recipe",
     title: "Save a recipe",
-    body: "Back on Home, Save a recipe is the quick way to add one. Your recipes also live under the Recipes tab.",
+    body: "Back on Home, Save a recipe takes you straight to the add a recipe page. Next, we'll find the same thing from the Recipes tab, where your recipes live.",
   },
   {
     path: "/recipes",

@@ -3,14 +3,16 @@
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { markTutorialSeen } from "@/lib/actions";
+import { isPublicPath } from "@/lib/auth";
 import { TUTORIAL_STEPS, type TutorialExample } from "@/lib/tutorial";
 import { PencilIcon, TrashIcon } from "./icons";
 
 interface Tour {
   start: () => void;
+  autoStart: () => void;
 }
 
-const TourContext = createContext<Tour>({ start: () => {} });
+const TourContext = createContext<Tour>({ start: () => {}, autoStart: () => {} });
 
 // Lives in the root layout, so the card stays open while the tour moves between pages.
 export function TutorialProvider({ children }: { children: ReactNode }) {
@@ -27,24 +29,34 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
   );
   const start = useCallback(() => go(0), [go]);
 
+  // Opens the tour by itself at most once per visit, so coming back to Home mid-tour can't restart it.
+  const autoStarted = useRef(false);
+  const autoStart = useCallback(() => {
+    if (autoStarted.current) return;
+    autoStarted.current = true;
+    start();
+    markTutorialSeen().catch(() => {});
+  }, [start]);
+
   return (
-    <TourContext.Provider value={{ start }}>
+    <TourContext.Provider value={{ start, autoStart }}>
       {children}
       {step !== null && <TourCard step={step} go={go} close={() => setStep(null)} />}
     </TourContext.Provider>
   );
 }
 
-// The grey question mark beside the profile button.
+// The grey question mark beside the profile button. Hidden on the login and sign-up pages.
 export function HelpButton() {
   const { start } = useContext(TourContext);
+  if (isPublicPath(usePathname())) return null;
   return (
     <button
       type="button"
       onClick={start}
       aria-label="Open the tutorial"
       title="Tutorial"
-      className="grid h-7 w-7 place-items-center rounded-full border border-line bg-surface-2 text-sm font-semibold text-muted transition hover:border-ink hover:text-ink"
+      className="grid h-7 w-7 place-items-center rounded-full bg-line text-sm font-semibold text-muted transition hover:bg-muted hover:text-bg"
     >
       ?
     </button>
@@ -53,14 +65,8 @@ export function HelpButton() {
 
 // Rendered by the Home page for an account that hasn't seen the tour yet.
 export function TutorialAutoStart() {
-  const { start } = useContext(TourContext);
-  const started = useRef(false);
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    start();
-    markTutorialSeen();
-  }, [start]);
+  const { autoStart } = useContext(TourContext);
+  useEffect(autoStart, [autoStart]);
   return null;
 }
 
@@ -68,6 +74,10 @@ function TourCard({ step, go, close }: { step: number; go: (i: number) => void; 
   const s = TUTORIAL_STEPS[step];
   const last = step === TUTORIAL_STEPS.length - 1;
   const pathname = usePathname();
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // Moves focus to each new step, so keyboard and screen reader users hear it.
+  useEffect(() => heading.current?.focus({ preventScroll: true }), [step]);
 
   // Outlines the step's element once its page has loaded it.
   useEffect(() => {
@@ -91,7 +101,8 @@ function TourCard({ step, go, close }: { step: number; go: (i: number) => void; 
   }, [pathname, s.path, s.target]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    // Escape in an open box, such as the add meal box, closes only that box.
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("dialog[open]") && close();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [close]);
@@ -110,7 +121,7 @@ function TourCard({ step, go, close }: { step: number; go: (i: number) => void; 
           ✕
         </button>
       </div>
-      <h2 id="tour-title" className="mt-2 text-lg font-bold tracking-tight">{s.title}</h2>
+      <h2 id="tour-title" ref={heading} tabIndex={-1} className="mt-2 outline-none text-lg font-bold tracking-tight">{s.title}</h2>
       <p className="mt-1 text-sm text-muted">{s.body}</p>
       {s.example && (
         <div aria-hidden className="mt-3 rounded-2xl bg-surface-2 p-3 text-xs">

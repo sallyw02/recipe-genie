@@ -36,7 +36,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <NavLinks />
               </Suspense>
               <div className="flex items-center gap-2 justify-self-end">
-                <HelpButton />
+                <Suspense>
+                  <HelpButton />
+                </Suspense>
                 <Suspense fallback={<ProfileButton />}>
                   <ProfileLink />
                 </Suspense>

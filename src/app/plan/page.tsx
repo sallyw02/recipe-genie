@@ -53,8 +53,8 @@ async function Planner({ searchParams }: Pick<PageProps<"/plan">, "searchParams"
       )}
 
       <div className="grid gap-3 md:grid-cols-7">
-        {days.map((d, i) => (
-          <section key={d} data-tour={i === 0 ? "plan-day" : undefined} className={`flex flex-col gap-3 rounded-2xl border p-3 ${d === today ? "border-accent-200 bg-accent-50" : "border-line bg-surface"}`}>
+        {days.map((d) => (
+          <section key={d} data-tour={d === today || (d === start && start !== thisWeek) ? "plan-day" : undefined} className={`flex flex-col gap-3 rounded-2xl border p-3 ${d === today ? "border-accent-200 bg-accent-50" : "border-line bg-surface"}`}>
             <h2 className="flex items-baseline justify-between text-sm font-semibold">
               {formatDay(d, { weekday: "short" })}
               <span className={`text-xs font-normal ${d === today ? "text-accent" : "text-muted"}`}>{formatDay(d, { day: "numeric", month: "short" })}</span>

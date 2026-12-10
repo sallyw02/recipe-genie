@@ -111,8 +111,14 @@ export async function signUp(_prev: FormState, fd: FormData): Promise<FormState>
 export async function markTutorialSeen() {
   await requireUserId();
   const supabase = await supabaseServer();
-  await supabase.auth.updateUser({ data: { [TUTORIAL_KEY]: TUTORIAL_SEEN } });
-  // The session token still says "pending" until it is reissued.
+  const { error } = await supabase.auth.updateUser({ data: { [TUTORIAL_KEY]: TUTORIAL_SEEN } });
+  if (error) {
+    // The tour opens once per visit anyway, so the next visit simply tries again.
+    console.error("Couldn't mark the tutorial as seen", error.message);
+    return;
+  }
+  // The session token still says "pending" until it is reissued. If this fails, the next
+  // automatic token refresh picks up the change.
   await supabase.auth.refreshSession();
   refresh();
 }

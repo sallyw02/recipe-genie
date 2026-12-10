@@ -108,7 +108,6 @@ body {
 [data-tour-active] {
   outline: 3px solid var(--accent);
   outline-offset: 4px;
-  border-radius: 1rem;
   /* Keeps it clear of the sticky header when scrolled to. */
   scroll-margin-top: 5rem;
 }
