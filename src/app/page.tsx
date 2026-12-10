@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { MEAL_SLOTS } from "@/lib/constants";
-import { getDashboard, getToday } from "@/lib/data";
+import { TutorialAutoStart } from "@/components/tutorial";
+import { getDashboard, getToday, isTutorialPending } from "@/lib/data";
 import { addDays, daysBetween, formatDay, startOfWeek } from "@/lib/dates";
 
 export default function Home() {
@@ -16,11 +17,13 @@ async function Dashboard() {
   const today = await getToday();
   const end = addDays(today, 6);
   const { counts, planned, upcoming } = await getDashboard(today, end, startOfWeek(today));
+  const tutorialPending = await isTutorialPending();
   const meals = (n: number) => `${n} ${n === 1 ? "meal" : "meals"}`;
   const slotOrder = MEAL_SLOTS.map((s) => s.value as string);
 
   return (
     <div className="space-y-12">
+      {tutorialPending && <TutorialAutoStart />}
       <section className="grid gap-3 lg:grid-cols-[1.6fr_1fr] lg:gap-4">
         <h1 className="sr-only">Home</h1>
         <PlanCard
@@ -34,6 +37,7 @@ async function Dashboard() {
         />
         <Link
           href="/recipes/new"
+          data-tour="save-recipe"
           className="group flex items-center justify-between gap-4 rounded-3xl border border-line bg-surface px-5 py-4 transition hover:border-ink"
         >
           <div>
@@ -103,7 +107,7 @@ async function Dashboard() {
 // this week, and its "Create the shopping list" button turns any week into a list.
 function PlanCard({ status }: { status: string }) {
   return (
-    <Link href="/plan" className="group relative isolate flex flex-col overflow-hidden rounded-3xl bg-accent p-6 text-accent-ink">
+    <Link href="/plan" data-tour="plan-card" className="group relative isolate flex flex-col overflow-hidden rounded-3xl bg-accent p-6 text-accent-ink">
       <span aria-hidden className="absolute -right-16 -top-20 -z-10 h-56 w-56 rounded-full bg-accent-ink/10 transition duration-500 group-hover:scale-110" />
       <h2 className="text-3xl font-bold tracking-tight">Plan your meals</h2>
       <p className="mt-1 text-sm font-semibold">{status}</p>

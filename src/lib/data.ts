@@ -289,3 +289,9 @@ export async function getAccountEmail(): Promise<string> {
   await connection();
   return (await requireUser()).email;
 }
+
+// True until a new account has opened the tutorial once. See tutorial.ts.
+export async function isTutorialPending(): Promise<boolean> {
+  await connection();
+  return (await requireUser()).tutorialPending;
+}

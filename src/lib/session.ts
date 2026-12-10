@@ -2,10 +2,12 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { supabaseServer } from "./supabase";
+import { tutorialPending } from "./tutorial";
 
 export interface SessionUser {
   id: string;
   email: string;
+  tutorialPending: boolean;
 }
 
 // getClaims checks the token's signature, so a cookie someone edited is rejected.
@@ -13,7 +15,10 @@ export interface SessionUser {
 const readUser = cache(async (): Promise<SessionUser | null> => {
   const supabase = await supabaseServer();
   const { data } = await supabase.auth.getClaims();
-  return data?.claims.sub ? { id: data.claims.sub, email: data.claims.email ?? "" } : null;
+  const claims = data?.claims;
+  return claims?.sub
+    ? { id: claims.sub, email: claims.email ?? "", tutorialPending: tutorialPending(claims.user_metadata) }
+    : null;
 });
 
 // Every read and write gets its user from here, never from a form.

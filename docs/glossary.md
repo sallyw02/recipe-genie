@@ -13,6 +13,8 @@ When a new screen or feature needs a name, add it here in the same PR.
 | Home page | The page under the Home tab. It has the Plan card, the "Save a recipe" link and the next 7 days strip. | `/`, `Dashboard` |
 | Plan card | The big colored card at the top of the Home page. It says how many meals are planned this week and next week, and how many after that when there are any, and opens the Planner on this week. Shopping lists are made from the Planner's "Create the shopping list" button or the Shopping tab, not from Home. | `PlanCard`, `getDashboard` |
 | Next 7 days strip | The row of seven day boxes on the Home page that shows what is planned from today onward. | `getDashboard` |
+| Help button | The grey question mark just left of the profile button. It opens the tutorial at any time. | `HelpButton` |
+| Tutorial | A short tour that moves from Home through the Planner, Shopping and Recipes pages, outlining the button for each step beside a small made-up example. It opens by itself the first time a new account lands on Home. | `tutorial.ts`, `TutorialProvider` |
 | Account | Each person's private login. Nobody can see another account's recipes, plans or lists. | `session.ts` |
 
 ## Recipes
