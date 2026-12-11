@@ -67,7 +67,7 @@ async function Planner({ searchParams }: Pick<PageProps<"/plan">, "searchParams"
                   {here.map((m) => (
                     <div
                       key={m.id}
-                      className={`group relative rounded-lg px-2 py-1.5 text-xs ${m.recipe_id ? "border-l-2 border-accent bg-surface shadow-sm" : "bg-surface-2"}`}
+                      className={`group relative rounded-lg px-2 py-1.5 text-xs [@media(hover:none)]:pr-8 ${m.recipe_id ? "border-l-2 border-accent bg-surface shadow-sm" : "bg-surface-2"}`}
                     >
                       {m.recipe_id ? (
                         <Link href={`/recipes/${m.recipe_id}`} className="font-medium hover:text-accent">{m.title}</Link>
@@ -77,9 +77,18 @@ async function Planner({ searchParams }: Pick<PageProps<"/plan">, "searchParams"
                       {m.servings && m.recipe_servings && m.servings !== m.recipe_servings ? (
                         <span className="text-muted"> ×{m.servings}</span>
                       ) : null}
-                      <form action={removeMeal} className="absolute right-1 top-1 hidden group-hover:block">
+                      {/* Phones have no hover, so touch screens always show the remove button. */}
+                      <form
+                        action={removeMeal}
+                        className="absolute right-1 top-1 hidden group-focus-within:block group-hover:block [@media(hover:none)]:top-0 [@media(hover:none)]:right-0 [@media(hover:none)]:block"
+                      >
                         <input type="hidden" name="id" value={m.id} />
-                        <button className="text-muted hover:text-accent" aria-label={`Remove ${m.title}`}>✕</button>
+                        <button
+                          className="text-muted hover:text-accent [@media(hover:none)]:px-2 [@media(hover:none)]:py-1.5"
+                          aria-label={`Remove ${m.title}`}
+                        >
+                          ✕
+                        </button>
                       </form>
                     </div>
                   ))}
