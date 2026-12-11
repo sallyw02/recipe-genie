@@ -32,6 +32,7 @@ import { fetchRecipePage } from "./fetch-page";
 import { DAILY_AI_IMPORTS, MAX_AI_CHARS, type OrganizedRecipe } from "./recipe-ai";
 import { draftForStorage, extractRecipeFromHtml, type RecipeDraft, websiteTextForAi } from "./recipe-import";
 import { requireUserId } from "./session";
+import { TUTORIAL_KEY, TUTORIAL_PENDING, TUTORIAL_SEEN } from "./tutorial";
 import { supabaseServer } from "./supabase";
 
 export interface FormState {
@@ -94,12 +95,32 @@ export async function signUp(_prev: FormState, fd: FormData): Promise<FormState>
   const problem = passwordProblem(password(fd));
   if (problem) return { error: problem };
   const supabase = await supabaseServer();
-  const { data, error } = await supabase.auth.signUp({ email, password: password(fd) });
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password: password(fd),
+    options: { data: { [TUTORIAL_KEY]: TUTORIAL_PENDING } },
+  });
   if (error?.code === "user_already_exists") return { error: "That email already has an account. Try logging in." };
   if (error) return { error: error.status === 429 ? "Too many attempts. Wait a little and try again." : "Couldn't create your account. Try again." };
   // No session means Supabase is set to confirm email addresses first.
   if (!data.session) return { notice: "Check your email to confirm your account, then log in." };
   redirect("/");
+}
+
+// Called when the tutorial opens by itself, so it shows once per account.
+export async function markTutorialSeen() {
+  await requireUserId();
+  const supabase = await supabaseServer();
+  const { error } = await supabase.auth.updateUser({ data: { [TUTORIAL_KEY]: TUTORIAL_SEEN } });
+  if (error) {
+    // The tour opens once per visit anyway, so the next visit simply tries again.
+    console.error("Couldn't mark the tutorial as seen", error.message);
+    return refresh();
+  }
+  // The session token still says "pending" until it is reissued. If this fails, the next
+  // automatic token refresh picks up the change.
+  await supabase.auth.refreshSession();
+  refresh();
 }
 
 export async function logOut() {
