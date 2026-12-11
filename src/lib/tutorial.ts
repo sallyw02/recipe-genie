@@ -36,8 +36,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     path: "/plan",
     target: "plan-day",
-    title: "Add a meal or two",
-    body: "Each day has Breakfast, Lunch, Dinner and Snack / Baking. Click + in a slot, then pick a saved recipe or type a new meal with its ingredients. Try adding one or two.",
+    title: "Add a meal",
+    body: "Each day has Breakfast, Lunch, Dinner and Snack / Baking. Click + in a slot and type a meal name. If it isn't one of your recipes yet, add its ingredients, one per line, and it's saved as a new recipe and planned at once.",
     example: "planner",
   },
   {
