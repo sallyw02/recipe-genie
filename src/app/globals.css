@@ -103,11 +103,3 @@ body {
     @apply text-xs font-semibold uppercase tracking-wider text-accent;
   }
 }
-
-/* The element the tutorial is pointing at. */
-[data-tour-active] {
-  outline: 3px solid var(--accent);
-  outline-offset: 4px;
-  /* Keeps it clear of the sticky header when scrolled to. */
-  scroll-margin-top: 5rem;
-}

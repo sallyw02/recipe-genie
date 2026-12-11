@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TUTORIAL_STEPS, tutorialPending } from "./tutorial";
+import { TUTORIAL_SLIDES, tutorialPending } from "./tutorial";
 
 describe("tutorial", () => {
   it("opens only for accounts that sign-up marked pending", () => {
@@ -11,12 +11,19 @@ describe("tutorial", () => {
     expect(tutorialPending(null)).toBe(false);
   });
 
-  it("visits the pages in the order of the walkthrough", () => {
-    expect(TUTORIAL_STEPS.map((s) => s.path)).toEqual(["/", "/plan", "/plan", "/shopping", "/shopping", "/", "/recipes", "/recipes/new"]);
+  it("walks through the features in order", () => {
+    expect(TUTORIAL_SLIDES.map((s) => s.title)).toEqual([
+      "Plan your meals",
+      "Add a meal",
+      "Build a list for next week",
+      "Edit, delete and clear items",
+      "Save a recipe",
+      "Import or create",
+    ]);
   });
 
-  it("points every step at its own element", () => {
-    const targets = TUTORIAL_STEPS.map((s) => s.target);
-    expect(new Set(targets).size).toBe(targets.length);
+  it("gives every slide its own example", () => {
+    const examples = TUTORIAL_SLIDES.map((s) => s.example);
+    expect(new Set(examples).size).toBe(examples.length);
   });
 });

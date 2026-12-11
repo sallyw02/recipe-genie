@@ -37,7 +37,7 @@ async function Dashboard() {
         />
         <Link
           href="/recipes/new"
-          data-tour="save-recipe"
+         
           className="group flex items-center justify-between gap-4 rounded-3xl border border-line bg-surface px-5 py-4 transition hover:border-ink"
         >
           <div>
@@ -107,7 +107,7 @@ async function Dashboard() {
 // this week, and its "Create the shopping list" button turns any week into a list.
 function PlanCard({ status }: { status: string }) {
   return (
-    <Link href="/plan" data-tour="plan-card" className="group relative isolate flex flex-col overflow-hidden rounded-3xl bg-accent p-6 text-accent-ink">
+    <Link href="/plan" className="group relative isolate flex flex-col overflow-hidden rounded-3xl bg-accent p-6 text-accent-ink">
       <span aria-hidden className="absolute -right-16 -top-20 -z-10 h-56 w-56 rounded-full bg-accent-ink/10 transition duration-500 group-hover:scale-110" />
       <h2 className="text-3xl font-bold tracking-tight">Plan your meals</h2>
       <p className="mt-1 text-sm font-semibold">{status}</p>

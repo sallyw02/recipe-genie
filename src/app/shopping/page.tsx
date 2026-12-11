@@ -41,7 +41,7 @@ async function Shopping({ searchParams }: Pick<PageProps<"/shopping">, "searchPa
 
   return (
     <>
-      <section data-tour="saved-lists" className="space-y-3">
+      <section className="space-y-3">
         <h2 className="text-lg font-semibold">Saved lists</h2>
         {lists.length === 0 ? (
           <p className="text-sm text-muted">No saved lists yet. Build one from your meal plan below, or add a recipe&apos;s ingredients from its page.</p>
@@ -65,7 +65,7 @@ async function Shopping({ searchParams }: Pick<PageProps<"/shopping">, "searchPa
         )}
       </section>
 
-      <section data-tour="list-builder" className="card space-y-4 p-4">
+      <section className="card space-y-4 p-4">
         <h2 className="text-lg font-semibold">Build a list from your meal plan</h2>
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex flex-wrap gap-1.5">

@@ -253,7 +253,7 @@ export function RecipeForm({ initial }: { initial: RecipeFormValues }) {
       {v.id && <input type="hidden" name="id" value={v.id} />}
 
       {isNew && (
-        <div role="tablist" aria-label="Add a recipe" data-tour="recipe-tabs" className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1">
+        <div role="tablist" aria-label="Add a recipe" className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1">
           {TABS.map((t) => (
             <button
               key={t.value}

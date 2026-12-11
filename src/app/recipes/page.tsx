@@ -14,7 +14,7 @@ export default function RecipesPage({ searchParams }: PageProps<"/recipes">) {
           <h1 className="page-title">Recipes</h1>
           <p className="text-sm text-muted">Everything you&apos;ve saved, from your own notes to Instagram finds.</p>
         </div>
-        <Link href="/recipes/new" data-tour="add-recipe" className="btn btn-primary">
+        <Link href="/recipes/new" className="btn btn-primary">
           + Add recipe
         </Link>
       </div>
